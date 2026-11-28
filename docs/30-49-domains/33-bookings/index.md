@@ -2,60 +2,69 @@
 title: Bookings domain
 sidebar_label: Bookings domain
 sidebar_position: 1
-description: Start here. The Bookings domain is a draft. It has no rulings yet, only the questions that we must answer first.
+description: Start here. Bookings has two rulings so far, the cancellation request and the support channel. The rest of the domain is still a draft.
 doc_type: domain-overview
-normative: false
-status: draft
+normative: true
+status: current
 context: bookings
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-28
 ---
 
 ## TL;DR \{#bookings-overview\}
 
-- This domain is a draft, and it has no rulings yet.
-- We write the rules fresh, from the use cases of real users.
+- A tourist asks to cancel with one cancellation request, and the provider company decides the refund.
+- Red Cab support is the only message channel between a tourist and a provider company.
+- The rest of this domain is still a draft, and the first questions below list what is open.
 - No old requirement, invariant, ADR or spec is a source for this domain.
-- Until a ruling is approved, no page here may be treated as a rule.
 - Every ruling goes on [Bookings decisions](./bookings-decisions.md#bookings-decisions-tldr), once.
 
 ## About this document
 
 This page is the front door of the Bookings domain.
 
-It will list the words, the reading order and the rule index when they exist.
+It lists the words, the rule index and the first questions with their answers.
 
 | Topic | Document |
 | --- | --- |
 | Precedence of documents | [Documentation system](../../00-09-meta/conventions/documentation-system.md#precedence) |
 | Rulings | [Bookings decisions](./bookings-decisions.md#bookings-decisions-tldr) |
-| Neighbor domains | [Catalog domain](../31-catalog/index.md), [IAM domain](../32-iam/index.md) |
-| Column truth | Not yet linked. The DBML file for this domain gets linked when its rulings exist. |
+| Neighbor domains | [Catalog domain](../31-catalog/index.md), [IAM domain](../32-iam/index.md), [Payments domain](../34-payments/index.md) |
+| Column truth | Not yet linked. The DBML file for this domain gets linked when its model pages exist. |
 
-Status: draft.
+Status: current for D1 and D2 only.
 
-The principal developer has not approved any ruling.
+The principal developer approved D1 and D2 on 2026-11-28.
+
+The owner and a lawyer must still confirm them in writing, and [Open questions](./bookings-decisions.md#open-forks) lists each item.
 
 ---
 
 ## First questions \{#first-questions\}
 
-We answer these before we write any ruling.
+Each question has its answer in a ruling, or it is still open.
 
-Each answer starts from a use case.
-
-| Question | Why it matters |
+| Question | Answer |
 | --- | --- |
-| What does a tourist do from "I chose a package" to "my booking is confirmed"? | It sets the steps and the states of a booking. |
-| What does the provider do with a confirmed booking? | It sets the provider actions, for example mark delivered. |
-| What does a booking keep as its own copy, and what does it read live? | It sets what cannot change after checkout. |
-| Which domain owns the hold on an asset, and when does the hold end? | It sets the line between Bookings and Catalog. |
-| What happens when a tourist or a provider cancels? | It sets the link to Payments for refunds. |
+| What does a tourist do from "I chose a package" to "my booking is confirmed"? | Not yet decided. |
+| What does the provider do with a confirmed booking? | Not yet decided. The provider can complete a booking, and the system completes it 24 hours after the service ends ([Payments D11](../34-payments/payments-decisions.md#monthly-bill-rules)). |
+| What does a booking keep as its own copy, and what does it read live? | Not yet decided. |
+| Which domain owns the hold on an asset, and when does the hold end? | Not yet decided. |
+| What happens when a tourist or a provider cancels? | A tourist sends a cancellation request. See [D1 — A tourist asks to cancel with a cancellation request](./bookings-decisions.md#cancellation-request). A provider cancellation is not yet decided. |
 
 ## Words used in this doc \{#words\}
 
-No words yet.
-
-A word enters this table when a ruling uses it.
-
 | Word | Meaning |
 | --- | --- |
+| Booking | A paid reservation. It is the model `Bookings::Order`. |
+| Cancellation request | A message from the tourist to the provider company. It asks for a cancellation and a refund. |
+| Support | The Red Cab team that relays messages between a tourist and a provider company. |
+| Relay | Support copies a message from one side to the other. |
+
+## Rule index \{#rule-index\}
+
+Each rule has one section in [Bookings decisions](./bookings-decisions.md#bookings-decisions-tldr).
+
+| Rule | Link |
+| --- | --- |
+| A tourist asks to cancel with a cancellation request | [cancellation-request](./bookings-decisions.md#cancellation-request) |
+| Red Cab support is the only message channel | [support-channel](./bookings-decisions.md#support-channel) |

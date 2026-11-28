@@ -16,6 +16,8 @@ last_reviewed: 2026-11-28
 - The tourist pays the provider through a Stripe direct charge, and Red Cab holds no tourist money.
 - The provider sets the cancellation policy and runs the refunds in its own Stripe dashboard.
 - Red Cab bills the commission to the provider each month, outside the tourist payment.
+- A provider company needs Stripe and a card on file before its listings go live.
+- An unpaid bill hides the listings after the grace days, and the team can override it.
 - Every ruling is on [Payments decisions](./payments-decisions.md#payments-decisions-tldr), once.
 
 ## About this document
@@ -33,7 +35,7 @@ It lists the words, the rule index and the first questions with their answers.
 
 Status: current.
 
-The principal developer approved D1 to D9 on 2026-11-28.
+The principal developer approved D1 to D13 on 2026-11-28.
 
 The owner and a lawyer must still confirm them in writing, and [Open questions](./payments-decisions.md#open-forks) lists each item.
 
@@ -61,7 +63,8 @@ Each question has its answer in a ruling.
 | Direct charge | A card payment that Stripe creates on the Stripe account of the provider company. |
 | Standard account | A Stripe account that the provider owns, with the full Stripe dashboard. |
 | Monthly bill | The Stripe invoice that Red Cab sends to a provider company each month for the commission. |
-| Commission base | The booking amount of a delivered booking, minus its refunds. |
+| Grace days | The days between a failed charge of the monthly bill and the hide of the listings. |
+| Commission base | The booking amount of a completed booking, minus its refunds. |
 
 ## Rule index \{#rule-index\}
 
@@ -78,3 +81,7 @@ Each rule has one section in [Payments decisions](./payments-decisions.md#paymen
 | A tour listing is a vehicle tour only | [vehicle-tour-scope](./payments-decisions.md#vehicle-tour-scope) |
 | The booking page shows that Red Cab is not a party | [not-a-party-notice](./payments-decisions.md#not-a-party-notice) |
 | Red Cab support passes messages only | [support-role](./payments-decisions.md#support-role) |
+| A provider company needs Stripe and a card before listings go live | [provider-setup-gate](./payments-decisions.md#provider-setup-gate) |
+| The monthly bill counts completed bookings | [monthly-bill-rules](./payments-decisions.md#monthly-bill-rules) |
+| A bank dispute holds the commission of the booking | [dispute-holds-commission](./payments-decisions.md#dispute-holds-commission) |
+| The unpaid bill settings and the team overrides | [unpaid-bill-and-overrides](./payments-decisions.md#unpaid-bill-and-overrides) |

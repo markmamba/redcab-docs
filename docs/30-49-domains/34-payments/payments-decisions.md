@@ -16,6 +16,8 @@ last_reviewed: 2026-11-28
 - The tourist pays the provider through a Stripe direct charge, and Red Cab holds no tourist money.
 - Red Cab bills the commission to the provider each month, outside the tourist payment.
 - The provider sets the cancellation policy and runs the refunds.
+- A provider company needs Stripe and a card on file before its listings go live.
+- Red Cab bills completed bookings each month, and an unpaid bill hides the listings after the grace days.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -23,7 +25,7 @@ last_reviewed: 2026-11-28
 
 Rulings are recorded here once.
 
-The principal developer approved D1 to D9 on 2026-11-28, and the owner and a lawyer still confirm them in writing.
+The principal developer approved D1 to D13 on 2026-11-28, and the owner and a lawyer still confirm them in writing.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -158,7 +160,7 @@ Red Cab bills a commission only on a booking that the provider marked as deliver
 - Red Cab listens to the Stripe refund webhook, and `Payments::Refund` records each refund.
 - A refund that the provider makes in the Stripe dashboard reaches Red Cab only by webhook.
 - The monthly bill job reads the commission snapshot of each delivered booking and subtracts the refund.
-- The booking state `completed` that the provider sets decides if a booking counts.
+- The booking state `completed` decides if a booking counts, as [D11](#monthly-bill-rules) says.
 
 ### Options we did not choose \{#commission-base-options\}
 
@@ -295,6 +297,130 @@ Red Cab staff help a tourist to talk with a Japanese provider, and they change n
 | --- | --- |
 | Staff change or cancel a booking for the provider | Red Cab acts as an agent of the provider. |
 
+## D10 — A provider company needs Stripe and a card before its listings go live (2026-11-28) \{#provider-setup-gate\}
+
+A provider company shows no live listing until it has a connected Stripe account and a card on file.
+
+- Setup starts after the team approves the company.
+- Only an Owner connects the Stripe account or changes the card.
+- Staff view the bills and the setup state, and they cannot see the card.
+- Stripe stores the card, and Red Cab stores no card number.
+
+### Why \{#provider-setup-gate-why\}
+
+- The tourist cannot pay the provider without a Stripe account ([Payments D1](#provider-is-seller)).
+- Red Cab cannot collect the monthly bill without a card ([Payments D3](#commission-monthly-bill)).
+- Only an Owner changes the payout settings of a company, and Staff see the price and the payout amount.
+
+### What changes with it \{#provider-setup-gate-changes\}
+
+- The provider portal shows a checklist: Stripe, then a card, then listings go live.
+- A listing needs a second reason to stay hidden, so Catalog reads the setup state.
+- A new billing account record keeps the Stripe customer reference and the card state of one provider company.
+- The team sees the setup state on the company page.
+
+### Options we did not choose \{#provider-setup-gate-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Connect Stripe during sign-up | A company that the team rejects has done the work for nothing. |
+| Connect only before the first booking | A tourist sees a listing that nobody can book. |
+| Owner and Staff change the card | A card change is a payment setting, and only an Owner changes those. |
+
+## D11 — The monthly bill counts completed bookings (2026-11-28) \{#monthly-bill-rules\}
+
+Red Cab builds the bill on the 1st for the last month, and Stripe charges the card at once.
+
+- A booking counts in a bill when its state is `completed`.
+- The word "delivered" in [Payments D4](#commission-base) means the state `completed`.
+- The system completes a confirmed booking 24 hours after `service_ends_at`.
+- The provider may complete a booking earlier.
+- A bill has one line for each booking, with the amount, the refund, the base and the commission.
+- Each commission rounds down to a whole yen.
+- A refund after a bill is paid reduces the next bill.
+- A refund bigger than the next commission becomes a credit that carries to the following bill.
+- Red Cab pays no cash back.
+
+### Why \{#monthly-bill-rules-why\}
+
+- The provider does not need to act, so a provider cannot avoid the commission by not marking a booking.
+- The code already completes a confirmed booking 24 hours after `service_ends_at`.
+- A credit keeps the bill from going below zero and keeps cancellation money away from Red Cab.
+
+### What changes with it \{#monthly-bill-rules-changes\}
+
+- A monthly job builds the bills, and the Sidekiq scheduler already runs jobs.
+- A new record for each provider company and each month holds the bill.
+- A new record for each booking holds one bill line.
+- The bill reads the commission snapshot of each booking, and it never recomputes the rate.
+
+### Options we did not choose \{#monthly-bill-rules-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Count only bookings that the provider marks as delivered | A provider could avoid the commission by never marking a booking. |
+| Wait longer than 24 hours for a dispute | [Payments D12](#dispute-holds-commission) holds a disputed booking, so a longer wait is not needed. |
+| Pay cash back for a credit | Red Cab would move money to a provider, and D3 says Red Cab only bills. |
+
+## D12 — A bank dispute holds the commission of the booking (2026-11-28) \{#dispute-holds-commission\}
+
+A bank dispute holds the commission of its booking out of the monthly bill until the dispute closes.
+
+- The provider carries the loss of a dispute ([Payments D1](#provider-is-seller)).
+- The team sees a list of open disputes.
+
+### Why \{#dispute-holds-commission-why\}
+
+- The provider may lose the money of a disputed booking.
+- Red Cab must not bill a commission on money that the provider may lose ([Payments D4](#commission-base)).
+
+### What changes with it \{#dispute-holds-commission-changes\}
+
+- A handler for the Stripe dispute events is new.
+- A booking carries a dispute flag while a dispute is open.
+- The team portal gets a dispute list and an alert.
+
+### Options we did not choose \{#dispute-holds-commission-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Bill the commission and return it if the provider loses | Red Cab would pay money back to a provider. |
+
+## D13 — The unpaid bill settings and the team overrides (2026-11-28) \{#unpaid-bill-and-overrides\}
+
+An unpaid monthly bill hides the listings of the company after the grace days.
+
+- Confirmed bookings stay.
+- When a charge fails, Stripe retries it and Red Cab warns the Owner by email.
+- The warning days and the grace days are settings that the team changes in the team portal.
+- The team may extend the grace, retry the charge and show the listings again.
+- Each override records the admin, a reason and the time, and nobody can edit that record.
+- The team cannot mark a bill paid outside Stripe.
+- The team cannot change the amount of a bill or of a line.
+
+### Why \{#unpaid-bill-and-overrides-why\}
+
+- The owner has not decided the number of days, and a setting avoids a change of code later.
+- The team already changes the commission rate in the team portal, so this setting follows the same pattern.
+- A bill amount comes from the booking snapshots, so a person must not edit it.
+- A record that nobody edits shows later what the team did and why.
+
+### What changes with it \{#unpaid-bill-and-overrides-changes\}
+
+- A new setting record keeps the days, like [`Payments::CommissionRateSetting`](#commission-monthly-bill) keeps the rate.
+- The team portal gets a page for the setting.
+- A new record keeps each override with the admin and the reason.
+- Catalog gets a third reason to hide a listing, together with the setup gate of [Payments D10](#provider-setup-gate).
+- The provider portal and the emails show the state of the bill.
+
+### Options we did not choose \{#unpaid-bill-and-overrides-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Fixed days in the code | The owner has not decided, and each change needs a release. |
+| The team marks a bill paid outside Stripe | Red Cab would hold a payment that Stripe does not know, and the audit shows less. |
+| Suspend the whole company at the end of the grace | It also blocks the provider portal, and it is stronger than the owner asked. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -311,7 +437,17 @@ The first questions are on the [front door](./index.md#first-questions).
 | Can Stripe bill a variable amount to a connected account, and take it from its balance? | Not at launch. Ask Stripe. | Bill paid from the balance |
 | Which loss setting can a Japan platform use for a negative balance? | Stripe takes the loss. Ask Stripe. | D6 |
 | What is the commission rate? | The owner sets it. | The monthly bill job |
-| What happens when a provider does not pay the monthly bill? | The team contacts the provider, and then suspends the listings after a set number of days. The owner sets the days. | Launch |
+| What are the starting values of the unpaid bill settings? | Warn at day 1, 7 and 12, and hide the listings at day 14. The owner decides, and the team changes them in the team portal. | Launch |
 | Does Red Cab have a registered number for qualified invoices? | Ask the owner. | The monthly invoice |
 | Does passing messages between a tourist and a provider count as brokerage? | No. A lawyer must confirm it. | Support rule |
-| Does the owner confirm D1 to D9? | Pending. | Launch |
+| Does the owner confirm D1 to D13? | Pending. | Launch |
+| Does Red Cab refund a payment that it cannot honor, for example when the seat hold ended? | Yes, at once. This is an exception to D5. The code `Payments::Charges::ReverseService` does this today. | Build |
+| Does a change of the unpaid bill settings apply only to bills that fail after the change? | Yes. The bill keeps the days that applied when it failed. | Build |
+| How long do the listings show again after the team uses "show listings again"? | Until the bill is paid or 7 days pass. The owner decides. | Build |
+| Does a lost dispute count like a full refund in the commission base? | Yes. | Build |
+| Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
+| Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
+| What is the minimum amount that Stripe charges, and does a small bill roll over to the next month? | Roll it over. Stripe confirms the minimum. | Build |
+| What happens when the bank asks the Owner to confirm the monthly charge? | Email the Owner a link. The same grace days apply. Stripe confirms. | Build |
+| Who holds the live Stripe account of Red Cab? | The owner decides. | Launch |
+| What does a provider cancellation look like for the tourist? | Not designed. The provider refunds in Stripe and the booking shows cancelled. | Launch |
