@@ -62,6 +62,10 @@ The tourist pays the provider company through Stripe, and Red Cab holds no touri
 - The adapter method `Payments::Adapters::Adapter#initiate_payment` creates a direct charge on the connected account, with no application fee.
 - The adapter method `release_settlement` and the classes in `Payments::PayoutQueueEntries` lose their purpose.
 - The adapter has only a fake provider today, so a Stripe adapter must be written.
+- Stripe sends every event of a direct charge only to a Connect webhook endpoint, with the field `account`.
+  - Red Cab registers that endpoint and keeps its own signing secret.
+- The provider pays the Stripe card fee, and Stripe returns no card fee when the provider refunds.
+- The receipt and the card statement show the provider, so each provider must set a clear Latin statement name.
 
 ### Options we did not choose \{#provider-is-seller-options\}
 
@@ -87,9 +91,14 @@ Each provider company connects a Standard Stripe account to Red Cab.
 
 ### What changes with it \{#standard-connected-accounts-changes\}
 
-- The enum `account_type` already has `express`, `standard` and `custom`.
-  - Code uses only `standard`.
-- The adapter method `initiate_merchant_onboarding` connects an existing Stripe account, and it does not create an Express account.
+- Stripe refuses a new Standard account with the old API.
+  - So the adapter creates the account with Accounts v2.
+  - The settings are `dashboard: full`, and Stripe is the collector of fees, losses and requirements.
+- The enum `account_type` of `Payments::ProviderMerchantAccount` does not map to Accounts v2.
+  - So the code does not use it for new accounts.
+- The provider accepts the Stripe terms on a Stripe-hosted page, and the platform cannot do it for the provider.
+- A Japan company needs the corporate number and a bank account for onboarding.
+  - It also needs names and addresses in kana and in kanji.
 - The team can see the Stripe state of each provider company before the provider takes payment.
 
 ### Options we did not choose \{#standard-connected-accounts-options\}
@@ -353,6 +362,7 @@ Red Cab builds the bill on the 1st for the last month, and Stripe charges the ca
 - A new record for each provider company and each month holds the bill.
 - A new record for each booking holds one bill line.
 - The bill reads the commission snapshot of each booking, and it never recomputes the rate.
+- Stripe charges only ¥50 and more, so Red Cab carries a statement under ¥50 to the next statement.
 
 ### Options we did not choose \{#monthly-bill-rules-options\}
 
@@ -404,6 +414,8 @@ An unpaid monthly bill hides the listings of the company after the grace days.
 - The team already changes the commission rate in the team portal, so this setting follows the same pattern.
 - A bill amount comes from the booking snapshots, so a person must not edit it.
 - A record that nobody edits shows later what the team did and why.
+- Stripe retries a failing charge for about 14 days and then stops, and it leaves the invoice open.
+  - So the Red Cab setting decides when the listings hide.
 
 ### What changes with it \{#unpaid-bill-and-overrides-changes\}
 
@@ -432,22 +444,23 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does a lawyer confirm in writing that a separate monthly commission bill is allowed? | Yes. The owner reports spoken advice, and the lawyer must confirm it in writing. | Launch |
 | May Red Cab take an application fee from the booking payment? | No. The lawyer has not confirmed it. | Nothing now |
 | Does a lawyer confirm that this model needs no Travel Agency Act registration and no 資金移動業 registration? | Yes. This is the owner understanding, and a lawyer must confirm it. | Launch |
-| Can a Japan platform use Standard accounts and direct charges for a Japan provider? | Yes. Ask Stripe. | D1 and D2 build |
-| Who pays the Stripe card fee in a direct charge? | The provider. Stripe confirms. | Commission rate |
-| Can Stripe bill a variable amount to a connected account, and take it from its balance? | Not at launch. Ask Stripe. | Bill paid from the balance |
-| Which loss setting can a Japan platform use for a negative balance? | Stripe takes the loss. Ask Stripe. | D6 |
+| Can a provider company connect an existing Stripe account to Red Cab? | Not tested. The new Stripe API may use another way than the old sign-in flow. | D2 build |
+| Can Stripe take the monthly bill from the provider Stripe balance? | Not at launch. A normal invoice with a card on file works, and it is tested. | Bill paid from the balance |
 | What is the commission rate? | The owner sets it. | The monthly bill job |
-| What are the starting values of the unpaid bill settings? | Warn at day 1, 7 and 12, and hide the listings at day 14. The owner decides, and the team changes them in the team portal. | Launch |
+| What are the starting values of the unpaid bill settings? | Warn at day 1, 7 and 12, and hide the listings at day 14. Stripe retries for about 14 days, so this fits. The owner decides, and the team changes them in the team portal. | Launch |
 | Does Red Cab have a registered number for qualified invoices? | Ask the owner. | The monthly invoice |
 | Does passing messages between a tourist and a provider count as brokerage? | No. A lawyer must confirm it. | Support rule |
 | Does the owner confirm D1 to D13? | Pending. | Launch |
-| Does Red Cab refund a payment that it cannot honor, for example when the seat hold ended? | Yes, at once. This is an exception to D5. The code `Payments::Charges::ReverseService` does this today. | Build |
+| Does Red Cab refund a payment that it cannot honor, for example when the seat hold ended? | Yes, at once. This is an exception to D5. A platform can refund a direct charge, and the refund comes out of the provider balance. | Build |
 | Does a change of the unpaid bill settings apply only to bills that fail after the change? | Yes. The bill keeps the days that applied when it failed. | Build |
 | How long do the listings show again after the team uses "show listings again"? | Until the bill is paid or 7 days pass. The owner decides. | Build |
 | Does a lost dispute count like a full refund in the commission base? | Yes. | Build |
 | Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
-| What is the minimum amount that Stripe charges, and does a small bill roll over to the next month? | Roll it over. Stripe confirms the minimum. | Build |
-| What happens when the bank asks the Owner to confirm the monthly charge? | Email the Owner a link. The same grace days apply. Stripe confirms. | Build |
+| Does Red Cab carry a bill under ¥50 to the next statement itself? | Yes. Stripe charges ¥50 and more, and it keeps a smaller amount as customer balance. | Build |
+| What happens when the bank asks the Owner to confirm a monthly charge? | The hosted Stripe page asks at card save. A later charge that needs a confirmation is not tested. Email the Owner a link, with the same grace days. | Build |
 | Who holds the live Stripe account of Red Cab? | The owner decides. | Launch |
 | What does a provider cancellation look like for the tourist? | Not designed. The provider refunds in Stripe and the booking shows cancelled. | Launch |
+| Which Latin statement name does a provider use, and does onboarding ask for it? | Yes, ask at onboarding. The default is only the letter `M`. | Build |
+| Does Stripe bill the Climate contribution that the hosted page shows, and can the platform turn it off for a provider? | Ask Stripe. | Launch |
+| Who turns on the payouts of a provider? | The provider, in its Stripe dashboard. Payouts are manual and off at first, and funds arrive after about 4 days. | Launch |
