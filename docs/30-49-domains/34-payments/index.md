@@ -2,60 +2,79 @@
 title: Payments domain
 sidebar_label: Payments domain
 sidebar_position: 1
-description: Start here. The Payments domain is a draft. It has no rulings yet, only the questions that we must answer first.
+description: Start here. Red Cab is a SaaS platform. The provider is the seller, and Red Cab bills a commission to the provider each month.
 doc_type: domain-overview
-normative: false
-status: draft
+normative: true
+status: current
 context: payments
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-28
 ---
 
 ## TL;DR \{#payments-overview\}
 
-- This domain is a draft, and it has no rulings yet.
-- We write the rules fresh, from the use cases of real users.
-- No old requirement, invariant, ADR or spec is a source for this domain.
-- Until a ruling is approved, no page here may be treated as a rule.
-- Every ruling goes on [Payments decisions](./payments-decisions.md#payments-decisions-tldr), once.
+- Red Cab is a SaaS platform, and the provider company is the seller.
+- The tourist pays the provider through a Stripe direct charge, and Red Cab holds no tourist money.
+- The provider sets the cancellation policy and runs the refunds in its own Stripe dashboard.
+- Red Cab bills the commission to the provider each month, outside the tourist payment.
+- Every ruling is on [Payments decisions](./payments-decisions.md#payments-decisions-tldr), once.
 
 ## About this document
 
 This page is the front door of the Payments domain.
 
-It will list the words, the reading order and the rule index when they exist.
+It lists the words, the rule index and the first questions with their answers.
 
 | Topic | Document |
 | --- | --- |
 | Precedence of documents | [Documentation system](../../00-09-meta/conventions/documentation-system.md#precedence) |
 | Rulings | [Payments decisions](./payments-decisions.md#payments-decisions-tldr) |
 | Neighbor domains | [Catalog domain](../31-catalog/index.md), [Bookings domain](../33-bookings/index.md), [IAM domain](../32-iam/index.md) |
-| Column truth | Not yet linked. The DBML file for this domain gets linked when its rulings exist. |
+| Column truth | Not yet linked. The DBML file for this domain gets linked when its model pages exist. |
 
-Status: draft.
+Status: current.
 
-The principal developer has not approved any ruling.
+The principal developer approved D1 to D9 on 2026-11-28.
+
+The owner and a lawyer must still confirm them in writing, and [Open questions](./payments-decisions.md#open-forks) lists each item.
 
 ---
 
 ## First questions \{#first-questions\}
 
-We answer these before we write any ruling.
+Each question has its answer in a ruling.
 
-Each answer starts from a use case.
-
-| Question | Why it matters |
+| Question | Answer |
 | --- | --- |
-| How does a tourist pay, and when is the money taken? | It sets the payment steps and the link to checkout. |
-| How does a provider company get paid, and when? | It sets the payout and the merchant account. |
-| What does Red Cab earn on a booking, and who sets it? | It sets the commission and who may change it. |
-| What happens to the money when a booking is cancelled? | It sets the refund rules with Bookings. |
-| Which payment provider do we use at launch? | It sets what the domain must store and what it can leave to the provider. |
+| How does a tourist pay, and when is the money taken? | The tourist pays the provider through a Stripe direct charge. See [D1 — The provider is the seller](./payments-decisions.md#provider-is-seller). |
+| How does a provider company get paid, and when? | The money goes to the Stripe account of the provider at the payment. See [D2 — Providers use Standard Stripe accounts](./payments-decisions.md#standard-connected-accounts). |
+| What does Red Cab earn on a booking, and who sets it? | Red Cab bills a commission each month, and the owner sets the rate. See [D3 — Red Cab bills the commission to the provider each month](./payments-decisions.md#commission-monthly-bill) and [D4 — The commission base](./payments-decisions.md#commission-base). |
+| What happens to the money when a booking is cancelled? | The provider runs the refund. See [D5 — The provider owns the cancellation policy](./payments-decisions.md#cancellation-policy-owner). |
+| Which payment provider do we use at launch? | Stripe, with Standard accounts. See [D2 — Providers use Standard Stripe accounts](./payments-decisions.md#standard-connected-accounts). |
 
 ## Words used in this doc \{#words\}
 
-No words yet.
-
-A word enters this table when a ruling uses it.
-
 | Word | Meaning |
 | --- | --- |
+| Provider company | A tour or vehicle company that sells on Red Cab. It is the model `Providers::Company`. |
+| Seller | The party that makes the contract with the tourist and receives the money. |
+| Merchant of record | The party that is named on the card statement and answers for refunds and disputes. |
+| Direct charge | A card payment that Stripe creates on the Stripe account of the provider company. |
+| Standard account | A Stripe account that the provider owns, with the full Stripe dashboard. |
+| Monthly bill | The Stripe invoice that Red Cab sends to a provider company each month for the commission. |
+| Commission base | The booking amount of a delivered booking, minus its refunds. |
+
+## Rule index \{#rule-index\}
+
+Each rule has one section in [Payments decisions](./payments-decisions.md#payments-decisions-tldr).
+
+| Rule | Link |
+| --- | --- |
+| The provider is the seller | [provider-is-seller](./payments-decisions.md#provider-is-seller) |
+| Providers use Standard Stripe accounts | [standard-connected-accounts](./payments-decisions.md#standard-connected-accounts) |
+| Red Cab bills the commission to the provider each month | [commission-monthly-bill](./payments-decisions.md#commission-monthly-bill) |
+| The commission base is the delivered booking minus refunds | [commission-base](./payments-decisions.md#commission-base) |
+| The provider owns the cancellation policy | [cancellation-policy-owner](./payments-decisions.md#cancellation-policy-owner) |
+| Stripe takes the loss of a negative balance, when Stripe allows it | [negative-balance-loss](./payments-decisions.md#negative-balance-loss) |
+| A tour listing is a vehicle tour only | [vehicle-tour-scope](./payments-decisions.md#vehicle-tour-scope) |
+| The booking page shows that Red Cab is not a party | [not-a-party-notice](./payments-decisions.md#not-a-party-notice) |
+| Red Cab support passes messages only | [support-role](./payments-decisions.md#support-role) |

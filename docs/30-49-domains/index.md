@@ -9,8 +9,8 @@ description: One folder for each domain. Each folder has a front door and a deci
 - This area holds one folder for each domain.
 - Each folder has a **front door** (`index.md`) and a **decisions page** (`{domain}-decisions.md`).
 - The decisions page holds every ruling of the domain, as a numbered and dated entry.
-- Catalog and IAM have rulings.
-- Bookings, Payments and Reviews are drafts, and they have only questions.
+- Catalog, IAM and Payments have rulings.
+- Bookings and Reviews are drafts, and they have only questions.
 
 ## About this document
 
@@ -31,7 +31,7 @@ The [Documentation system](../00-09-meta/conventions/documentation-system.md#pre
 | Catalog | [Catalog domain](./31-catalog/index.md) | [Catalog decisions](./31-catalog/catalog-decisions.md) | Current |
 | IAM | [IAM domain](./32-iam/index.md) | [IAM decisions](./32-iam/iam-decisions.md) | Current |
 | Bookings | [Bookings domain](./33-bookings/index.md) | [Bookings decisions](./33-bookings/bookings-decisions.md) | Draft |
-| Payments | [Payments domain](./34-payments/index.md) | [Payments decisions](./34-payments/payments-decisions.md) | Draft |
+| Payments | [Payments domain](./34-payments/index.md) | [Payments decisions](./34-payments/payments-decisions.md) | Current |
 | Reviews | [Reviews domain](./35-reviews/index.md) | [Reviews decisions](./35-reviews/reviews-decisions.md) | Draft |
 
 ## Adding a domain
