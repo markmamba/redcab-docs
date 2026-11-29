@@ -89,6 +89,9 @@ The test provider is `acct_1Uglxp7iN05D4raO`.
 | Trap | The same account has `requirements.disabled_reason: "requirements.past_due"`, because a payout document is still due. It can take cards. |
 | Controller | `controller.stripe_dashboard.type` is `full`, `losses.payments` is `stripe`, and `requirement_collection` is `stripe`. |
 | Thin events | Stripe also sends v2 thin events. This spec does not use them. |
+| Real run, account | On 2026-11-29 the adapter created `acct_1Ugxbc7iN0lN0SqU`. Stripe stored `dashboard: full`, the three collectors as `stripe`, `jp`, `company`, `jpy` and the metadata `provider_company_uuid`. |
+| Real run, link | The account link expires about 5 minutes after creation. A second call made a new link for the same account. |
+| Real run, events | After the hosted form, 39 events passed the signature check and gave `verified` with `payouts_enabled: false`. |
 
 - The adapter must not set `restricted` for any `disabled_reason`.
 - It sets `restricted` only when `charges_enabled` is false.
@@ -100,7 +103,7 @@ The test provider is `acct_1Uglxp7iN05D4raO`.
 | 1 | `verified` means card payments are `active`: `details_submitted` and `charges_enabled`. Payouts do not count. | Also payouts on. Any row. | Payouts are manual and off at first, so a listing would stay hidden for a long time. |
 | 2 | Add the official gem `stripe` 21.1.0. The gem has `client.v2.core.accounts`, `client.v2.core.account_links` and `Stripe::Webhook.construct_event`. | `Net::HTTP`. `faraday`. | The gem checks the signature and the age of `t` (300 seconds). |
 | 3 | Pin the Stripe API version to `2026-11-18.endive` in the client and in each webhook endpoint. | The account default. | The API version sets the shape of the payload. |
-| 4 | One webhook URL, `POST /shared/payments/provider_events/stripe`. The adapter checks the platform secret first, then the Connect secret. | A second URL with a pseudo header. | No route change, no controller change, and no change of the abstract `Adapter` signature. |
+| 4 | One webhook URL, `POST /shared/payments/provider_events/stripe`. The adapter checks both secrets. The secret that matches tells the endpoint kind. When both match, the field `account` tells it. | A second URL with a pseudo header. | No route change, no controller change, and no change of the abstract `Adapter` signature. The Stripe CLI signs every event with one secret, so both secrets match in local tests. |
 | 5 | The adapter reads the account again from Stripe on every account event and maps the fresh data. | Map the event body. | `OrderingGuard` drops an event with the same second. A fresh read gives the newest state. |
 | 6 | `occurred_at` of the canonical event is the time of the fresh read. | The Stripe field `created`. | The time rises with the request order, so `OrderingGuard` keeps the newest state. |
 | 7 | A valid event of an unused type raises `Payments::Adapters::UnusedEventError`. `SharedCreateManager` rescues it, writes one log line and returns `nil`. The controller answers `202`. | Return a special object. Store the event as `ignored`. Answer `422`. | It follows the pattern of `InvalidEventPayloadError`. Stripe stops retrying. A new event type never breaks the endpoint. |
@@ -143,7 +146,9 @@ The existing route receives the Stripe events, so no route changes.
 
 1. Read the header `Stripe-Signature`.
    - A missing header gives `nil`.
-2. Check the signature with the platform secret, then with the Connect secret.
+2. Check the signature with the platform secret and with the Connect secret.
+   - When only one secret matches, that secret tells the endpoint kind.
+   - When both match, an event with the field `account` is a Connect event.
    - The value `v1` is the HMAC-SHA256 of `t`, a dot and the raw body.
    - The gem refuses a `t` older than 300 seconds.
 3. Refuse an event when `livemode` does not match the mode of the key.
@@ -267,7 +272,6 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | --- | --- | --- |
 | Can a provider company connect a Stripe account that it already has? | Not tested. A later issue decides it. | The D2 build |
 | Which setting holds the key `stripe` in production? | The setting `PAYMENT_ADAPTER` with the value `stripe`. | Launch |
-| What are the exact field names of `POST /v2/core/accounts` for a Japan company? | The names of the gem 21.1.0. The first sandbox run confirms them. | The first sandbox run |
 | Does Stripe send several `v1` values in the header when the secret changes? | Yes. The gem accepts a match with any of them. | Secret change |
 | Does `SharedCreateManager` need a log line with the event type? | Yes. One line, with no payload. | None |
 
