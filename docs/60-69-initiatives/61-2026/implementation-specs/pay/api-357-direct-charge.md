@@ -92,7 +92,7 @@ The principal developer ran the payment on 2026-11-29 in the sandbox "RedCab Mar
 | Money | The connected account got 9,604 yen pending, which is 10,000 yen minus the card fee and its tax. The platform balance did not change. |
 | Metadata | The session and the PaymentIntent carry `checkout_session_uuid`. |
 | Paid event | `checkout.session.completed` reached the app, passed the signature check and gave `payment_succeeded` with the session id, the PaymentIntent id and 10,000 yen. |
-| Expired event | `sessions.expire` made `checkout.session.expired`, which gave `payment_failed`. After that, the lookup returned `nil`. |
+| Expired event | `sessions.expire` made `checkout.session.expired`, which gave `payment_failed`. After that, the lookup returned `nil`. The code now raises `session_expired` for a closed session, and only unit tests cover it. |
 | Repeat call | A second lookup of an open session returned the same page address. |
 
 ## Design decisions
@@ -109,6 +109,14 @@ The principal developer ran the payment on 2026-11-29 in the sandbox "RedCab Mar
 | 8 | The echo amount comes from `event_data['amount_jpy']`. | Keep `raw_payload`. | `raw_payload` is the shape of one provider. `event_data` is the canonical shape. |
 | 9 | Remove the rule "instructed platform fee matches the commission" from `SnapshotReconciliationValidator`. | Check that the fee is zero. | The adapter never sets a fee, so Stripe has no fee to report on the session. |
 | 10 | `lookup_payment_handoff` gets the keyword `merchant_reference`. `StripeProvider` reads the Checkout Session on the connected account and returns the page while the session is `open`. | Send a fixed `expires_at` so a repeat call has the same parameters. Send no `expires_at`. | A fixed expiry is a made-up sum, and no expiry keeps the page open for 24 hours. |
+| 11 | A session that is not open raises a `ProviderRequestError` with the reason `session_expired` or `payment_in_progress`. The manager answers "This payment page has ended. Please choose your tour time again." or a conflict "We are confirming your payment." | Return `nil` and call `initiate_payment` again. | A second call with the same key fails with an idempotency error, and the tourist would read a wrong message. |
+| 12 | `TouristsCreateManager` reads the payment page for a repeated request after its transaction ends. | Read it inside the transaction. | The transaction holds a lock on the checkout session, and a network call must not run under that lock. |
+| 13 | The adapter puts `account_ref` in `event_data`. `PaymentSucceededManager` and `PaymentFailedManager` check it with `EventAccountValidator` against the merchant account of the company. | Trust the session id alone. | A payment event must come from the account that sells the checkout session. |
+| 14 | The reconciliation validator rejects an event with no provider amount. | Accept a missing amount. | A guard blocks, and it never passes in silence. |
+| 15 | A repeated idempotency key with other parameters gives the reason `payment_preparing`. The manager first reads the pending charge, and it returns the page of the request that won. If no charge exists, it answers a conflict "Your payment page is being prepared. Please wait a moment and try again." | A stable `expires_at`, the hold end plus 30 minutes. | A stable expiry makes a tourist able to pay 30 minutes after the seat hold ended. A short wait is the smaller cost. |
+| 16 | A Stripe event must name its account, and `EventAccountValidator` rejects a Stripe event with no `account_ref`. | Skip the check when the name is missing. | The check must not depend on the adapter. |
+| 17 | `PaymentFailedManager` ignores an event for a page with no charge. | Raise an error. | A page can end with no charge row, no money moved, and a failed event only adds noise. |
+| 18 | `StripeProvider#initiate_payment` refuses a currency that is not JPY, and an unknown session status in the lookup raises. | Trust the caller. | Stripe reads `unit_amount` in the smallest currency unit, and an unknown status must not start a second payment. |
 
 ## API contract
 
@@ -153,9 +161,9 @@ The existing routes stay as they are, and the second route receives the Stripe e
 
 | Stripe event | Canonical event | Fields |
 | --- | --- | --- |
-| `checkout.session.completed` with `payment_status: paid` | `payment_succeeded` | `operation_ref` is the session id. `capture_ref` is the PaymentIntent id. `amount_jpy` is `amount_total`. |
+| `checkout.session.completed` with `payment_status: paid` | `payment_succeeded` | `operation_ref` is the session id. `capture_ref` is the PaymentIntent id. `amount_jpy` is `amount_total`. `account_ref` is the connected account. |
 | `checkout.session.completed` with another `payment_status` | Unused event | Cards pay at once, so this does not happen. |
-| `checkout.session.expired` | `payment_failed` | `operation_ref` is the session id. |
+| `checkout.session.expired` | `payment_failed` | `operation_ref` is the session id. `account_ref` is the connected account. |
 
 - `event_ref` is the Stripe event id.
 - `occurred_at` is the Stripe `created` time.
@@ -167,8 +175,11 @@ The existing routes stay as they are, and the second route receives the Stripe e
 - `app/domains/payments/adapters/fake_provider.rb`: the same change, and the new `lookup_payment_handoff` signature.
 - `app/controllers/shared/payments/fake_provider/hosted_pages_controller.rb`: remove the commission line, show the description.
 - `app/domains/payments/adapters/stripe_provider.rb`: `initiate_payment` and the two event mappings.
-- `app/domains/payments/charges/snapshot_reconciliation_validator.rb`: remove the fee rule and its argument.
-- `app/domains/payments/provider_events/handlers/payment_succeeded_manager.rb`: read `event_data['amount_jpy']`.
+- `app/domains/payments/charges/snapshot_reconciliation_validator.rb`: remove the fee rule and its argument, and reject a missing amount.
+- `app/domains/payments/charges/event_account_validator.rb`: new validator for the account of an event.
+- `app/domains/payments/adapters/provider_request_error.rb`: the reasons `session_expired` and `payment_in_progress`.
+- `app/domains/payments/provider_events/handlers/payment_failed_manager.rb`: check the account of the event.
+- `app/domains/payments/provider_events/handlers/payment_succeeded_manager.rb`: read `event_data['amount_jpy']`, and check the account of the event.
 - `app/domains/payments/charges/tourists_create_manager.rb`: pass `merchant_reference` and `description`, no commission, and `merchant_reference` to the lookup.
   - It also maps `ProviderRequestError` to `Errors::*`.
 - `db/migrate/`: one migration that changes the comments of `payments_charges`.
@@ -183,9 +194,8 @@ The existing routes stay as they are, and the second route receives the Stripe e
   - The adapter never opens a transaction.
 - Snapshots: the manager reads `gross_amount_jpy` and checks the sum.
   - No code writes a snapshot.
-- Order of events: a `checkout.session.completed` event can arrive before the charge row exists only if the tourist pays within seconds.
-  - The handler then raises and the event is marked `failed`.
-  - The tourist needs a few seconds to enter the card, so this is not expected.
+- Order of events: a `checkout.session.completed` event cannot arrive before the charge row exists.
+  - The page address reaches the tourist only after the transaction commits.
 
 ## Out of scope
 
