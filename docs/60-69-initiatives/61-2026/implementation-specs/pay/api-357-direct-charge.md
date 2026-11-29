@@ -77,7 +77,23 @@ Read these before design, and do not invent behavior that contradicts them.
 | Fee field | The create params have `payment_intent_data.application_fee_amount`. This spec never sets it. |
 | Session lifetime | Stripe sets a minimum of 30 minutes. `Bookings::CheckoutSession::HOLD_DURATION` is 15 minutes. |
 | PaymentIntent | The sandbox spike showed that the PaymentIntent exists after the tourist pays. So the session id is the only id that is known at creation. |
-| Retry | `lookup_payment_handoff` returns `nil` for Stripe. The manager then calls `initiate_payment` again with the same idempotency key. Stripe returns the same session. |
+| Retry | A repeat call with the same idempotency key needs the same parameters, and `expires_at` changes on each call. So the manager reads the open session with `lookup_payment_handoff` and does not call `initiate_payment` again. |
+
+## What the sandbox run showed
+
+The principal developer ran the payment on 2026-11-29 in the sandbox "RedCab Marketplace sandbox".
+
+- The connected account was `acct_1Ugxbc7iN0lN0SqU`.
+
+| Finding | Result |
+| --- | --- |
+| Request | Stripe accepted every field, including `allowed_payment_method_types: ["card"]` and the 30-minute `expires_at`. |
+| Direct charge | The PaymentIntent has `application_fee_amount` empty, and it has no `transfer_data` and no `on_behalf_of`. |
+| Money | The connected account got 9,604 yen pending, which is 10,000 yen minus the card fee and its tax. The platform balance did not change. |
+| Metadata | The session and the PaymentIntent carry `checkout_session_uuid`. |
+| Paid event | `checkout.session.completed` reached the app, passed the signature check and gave `payment_succeeded` with the session id, the PaymentIntent id and 10,000 yen. |
+| Expired event | `sessions.expire` made `checkout.session.expired`, which gave `payment_failed`. After that, the lookup returned `nil`. |
+| Repeat call | A second lookup of an open session returned the same page address. |
 
 ## Design decisions
 
@@ -92,6 +108,7 @@ Read these before design, and do not invent behavior that contradicts them.
 | 7 | The session lifetime is 30 minutes, the Stripe minimum. | Expire the session when the hold ends. | A session that ends with the hold needs a new adapter method and a new job. The Payments open question covers the gap. |
 | 8 | The echo amount comes from `event_data['amount_jpy']`. | Keep `raw_payload`. | `raw_payload` is the shape of one provider. `event_data` is the canonical shape. |
 | 9 | Remove the rule "instructed platform fee matches the commission" from `SnapshotReconciliationValidator`. | Check that the fee is zero. | The adapter never sets a fee, so Stripe has no fee to report on the session. |
+| 10 | `lookup_payment_handoff` gets the keyword `merchant_reference`. `StripeProvider` reads the Checkout Session on the connected account and returns the page while the session is `open`. | Send a fixed `expires_at` so a repeat call has the same parameters. Send no `expires_at`. | A fixed expiry is a made-up sum, and no expiry keeps the page open for 24 hours. |
 
 ## API contract
 
@@ -146,17 +163,18 @@ The existing routes stay as they are, and the second route receives the Stripe e
 
 ### Files to create or modify (API)
 
-- `app/domains/payments/adapters/adapter.rb`: remove `commission_amount_jpy`, add `description`.
-- `app/domains/payments/adapters/fake_provider.rb`: the same change, and `amount_jpy` in `event_data`.
+- `app/domains/payments/adapters/adapter.rb`: remove `commission_amount_jpy`, add `description`, and add `merchant_reference` to `lookup_payment_handoff`.
+- `app/domains/payments/adapters/fake_provider.rb`: the same change, and the new `lookup_payment_handoff` signature.
 - `app/controllers/shared/payments/fake_provider/hosted_pages_controller.rb`: remove the commission line, show the description.
 - `app/domains/payments/adapters/stripe_provider.rb`: `initiate_payment` and the two event mappings.
 - `app/domains/payments/charges/snapshot_reconciliation_validator.rb`: remove the fee rule and its argument.
 - `app/domains/payments/provider_events/handlers/payment_succeeded_manager.rb`: read `event_data['amount_jpy']`.
-- `app/domains/payments/charges/tourists_create_manager.rb`: pass `merchant_reference` and `description`, and no commission.
+- `app/domains/payments/charges/tourists_create_manager.rb`: pass `merchant_reference` and `description`, no commission, and `merchant_reference` to the lookup.
+  - It also maps `ProviderRequestError` to `Errors::*`.
 - `db/migrate/`: one migration that changes the comments of `payments_charges`.
 - `db/schema.rb`, `docs/db/payments.dbml`, `docs/db/redcab.dbml`: match the migration.
 - `test/`: the adapter tests, and the updates to the tests that name the commission.
-- `test/fixtures/files/stripe/`: real Checkout events from the sandbox.
+- `test/fixtures/files/stripe/`: `checkout_session_completed.json` and `checkout_session_expired.json`, two real events from the sandbox.
 
 ## Data / domain touchpoints
 
@@ -229,7 +247,6 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | What happens to a payment that succeeds between minute 15 and minute 30, after the hold ended? | Red Cab refunds it at once. See the Payments open questions. | The edge case only |
 | Which Latin statement name does a provider use? | Onboarding asks for it. | Launch |
 | What does the page show for a payment under the Stripe minimum of 50 yen? | A tour costs far more, so the case does not occur. | None |
-| Does `allowed_payment_method_types` accept `["card"]` for a Japan account? | Yes. The sandbox run confirms it. | The first sandbox run |
 
 ## Review record
 
