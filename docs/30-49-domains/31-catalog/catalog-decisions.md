@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: catalog
-last_reviewed: 2026-11-10
+last_reviewed: 2026-11-29
 supersedes:
   - FR-CAT-003 (partial)
   - FR-CAT-004 (partial)
@@ -235,7 +235,7 @@ A provider saves drafts and publishes on purpose.
 - There is no administrator approval for each listing.
 - A provider can edit a published listing in place.
 - RedCab checks completeness on every save and hides a failing listing at once.
-- Publish gates: one photo, pickup coverage, an approved provider company, verified payout and at least one available package.
+- Publish gates: one photo, pickup coverage, an approved provider company, a verified Stripe account and at least one available package.
 - A provider can save a draft with no coverage, but a listing with no coverage cannot publish.
 - An expired permit blocks only the listings that depend on it, because their packages are not available.
 - Why: preparing a listing and publishing it are two different acts.
@@ -688,7 +688,7 @@ A tourist who names a package that the provider no longer offers gets one clear 
   - The package check comes after the listing-level tests.
   - "The listing has an available package" is not a listing-level test for this rule.
   - A listing whose only package is paused still gets the package answer, because the package is the only cause.
-- A listing-level test is one of these five.
+- A listing-level test is one of these five, or one of the three tests of [Catalog D27](#payments-discoverable-tests).
   - The listing is published.
   - The listing has a photo.
   - The listing has pickup coverage.
@@ -712,6 +712,69 @@ A tourist who names a package that the provider no longer offers gets one clear 
 - Ships: the slug rule ships in its own sub-PR of api-266, and the old index applies until then.
 - Code: `package_not_offered` is the only new code of this entry.
 
+## D27 — Payments setup and unpaid bills hide a listing (2026-11-29) \{#payments-discoverable-tests\}
+
+A tourist does not find a listing in two cases.
+
+- The company cannot take a payment.
+- The company has an unpaid bill past its grace days.
+
+- Three tests join the tests of [Catalog D13 — Discoverability completeness](#discoverability-completeness).
+- The company has a Stripe account with the status `verified`.
+  - `verified` means that card payments are `active` in Stripe.
+  - Payouts do not count, because the provider turns them on later.
+- The company has a billing account with the card state `active`.
+  - A Stripe event sets the card state, and the client never sets it.
+  - The card expiry date is not a test.
+  - A card that fails on the monthly bill starts the grace days.
+  - [Payments D13 — The unpaid bill settings and the team overrides](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-and-overrides) sets them.
+- The company has no unpaid monthly bill with a grace end time in the past.
+  - A paid bill never hides a listing.
+  - The grace end time is stored on the bill, and an extension by the team moves it.
+- An open override window shows the listings again.
+  - The team opens the window with the action "show listings again", and it needs a reason.
+- The query decides each time, as D13 says.
+  - It compares the grace end time with `Time.current`.
+  - No stored hide flag exists, and no job decides if a listing is visible.
+- A direct link to a hidden listing shows "currently unavailable" and does not say why.
+  - Checkout is blocked, as in D13.
+  - A confirmed booking stays.
+- The card on file does not block the publish action.
+  - The listing gets the status `published`, and the query hides it until the card is `active`.
+- A test starts to hide listings in the release that ships its table.
+
+### Why \{#payments-discoverable-tests-why\}
+
+- A tourist must not find a listing that nobody can pay for, which is the reason of D13.
+- The company must have Stripe and a card before its listings go live ([Payments D10 — A provider company needs Stripe and a card before its listings go live](/docs/30-49-domains/payments/payments-decisions/#provider-setup-gate)).
+- A failed card already has one path: the failed charge, the grace days and the hide.
+  - A second hide on the card expiry date would give one cause two paths.
+- A query that compares a time hides the listing at the exact second.
+  - No job can fail or run late.
+
+### What changes with it \{#payments-discoverable-tests-changes\}
+
+- A listing-level test of [Catalog D26 — Package not offered and package slug](#package-not-offered) is now one of eight.
+  - The three new tests come after the five tests of D26.
+  - The package check still comes after all of them.
+- [Catalog D12 — Listing publication](#listing-publication) keeps the Stripe account as a publish gate.
+  - The words "verified payout" become "verified Stripe account", because `verified` no longer needs payouts.
+- A new test of `discoverable_apart_from_packages` needs a new code in `Catalog::Listings::HiddenReasonsService`, so it gets three new codes.
+- Two pages say that the verified payout is not a hidden reason, and they change with this entry.
+  - [Listings and packages](/docs/30-49-domains/catalog/models/listings-and-packages)
+  - [Provider listings](/docs/30-49-domains/catalog/requirements/provider-listings)
+
+### Options we did not choose \{#payments-discoverable-tests-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| `verified` also needs payouts on | Payouts are manual and off at first, so a listing stays hidden for a long time after the provider can take cards. |
+| `verified` is any row, whatever the status | A tourist pays a seller that Stripe blocks. |
+| A card past its expiry date hides the listing | The failed monthly charge already hides it, so the card expiry gives one cause two paths. |
+| A daily job writes a hide state | The listing stays visible until the next run, and a job that fails leaves it visible. |
+| A direct link still works and only the list hides the listing | The tourist sees a tour that they cannot book. |
+| Publish waits for the card | Two places check one fact, and they can disagree after a card change. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -725,3 +788,6 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | How does a Multi-Day Package (`E-04`) hold assets over many days? | Not designed; `BKG-4` still names slots | A later ruling |
 | What happens to a listing whose additional destination is in a node that an admin deactivates (`OPR-10`)? | Not decided; `OPR-10` names the subtree of the primary destination | Team geography spec |
 | Has the Product Owner signed off these rulings? | Not recorded | Release |
+| Does the owner confirm the Payments rulings D1 to D13 that D27 depends on? | Not confirmed. D27 follows them. | Release |
+| How long do the listings show again after the team uses "show listings again"? | Until the bill is paid or 7 days pass. The owner decides. | Release of the unpaid bill hide |
+| Which codes does `Catalog::Listings::HiddenReasonsService` use for the three tests of D27? | `merchant_account_not_verified`, `billing_account_not_active` and `bill_past_grace`. Not agreed. | Release of each test |

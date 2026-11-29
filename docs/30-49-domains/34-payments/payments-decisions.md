@@ -80,7 +80,9 @@ Each provider company connects a Standard Stripe account to Red Cab.
 
 - A provider company that already uses Stripe connects the same account.
 - The provider owns the Stripe contract and sees every payment and refund in the full Stripe dashboard.
-- The value of `Payments::ProviderMerchantAccount.account_type` is `standard` for a provider company.
+- Red Cab stores no account type for a provider company.
+  - The account has a full Stripe dashboard.
+  - Stripe is the collector of fees, losses and requirements.
 
 ### Why \{#standard-connected-accounts-why\}
 

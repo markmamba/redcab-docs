@@ -80,7 +80,7 @@ This page describes what the provider does and sees, without screens, APIs or al
 | The provider can close a single day of an asset. | US-5 | The provider closes 31 October for an inspection. |
 | The provider cannot close a day, or shorten a schedule, while a live hold is on it. | US-5 | Closing 29 October fails when a booking holds the asset. |
 | The provider sets a buffer for each asset and for each timed package. | US-5 | The asset buffer is 15 minutes and the package buffer is 30 minutes. |
-| Publishing needs a photo, pickup coverage, an approved provider company, a verified payout and at least one available package. | US-6 | Publishing without a photo shows what to add. |
+| Publishing needs a photo, pickup coverage, an approved provider company, a verified Stripe account and at least one available package. | US-6 | Publishing without a photo shows what to add. |
 | A draft may have no pickup coverage, but a listing with no coverage cannot publish. | US-3, US-6 | A new listing starts with no coverage, and the provider adds Tokyo before publishing. |
 | A draft or an unpublished listing never appears to tourists. | US-6 | A paused listing is hidden. |
 | A published listing that is not complete is hidden until it is complete again. | US-6 | The provider removes all coverage rows, so the listing is hidden. |
@@ -91,7 +91,8 @@ This page describes what the provider does and sees, without screens, APIs or al
 | A draft shows one line for each item that it still needs. | US-7 | A new draft lists a photo, pickup coverage and a package. |
 | A paused or unlisted listing shows no reason, because the provider chose that status. | US-7 | A paused listing shows no alert. |
 | An active package that cannot sell shows why: no active vehicle, or no valid permit. | US-7 | A package with an ended permit shows that its permit is not valid. |
-| The verified payout is a publish gate, and it is not a reason for a hidden listing. | US-6, US-7 | A listing with no verified payout cannot publish, and it shows no reason line. |
+| The verified Stripe account is a publish gate and a reason for a hidden listing. | US-6, US-7 | A listing with no verified Stripe account cannot publish, and a published listing shows a reason line when the account stops being verified. |
+| A missing card on file and an unpaid bill past its grace days hide a listing, and they do not block publish. | US-6, US-7 | A published listing with no card on file is hidden, and the page says to add a card. |
 
 ## Worked example \{#worked-example\}
 
