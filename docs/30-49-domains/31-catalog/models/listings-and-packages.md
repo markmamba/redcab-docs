@@ -258,7 +258,10 @@ The codes follow the tests of `discoverable_apart_from_packages` and the availab
 
 - A draft gets the list too, so the provider sees what to fix before publishing.
 - A new test of `discoverable_apart_from_packages` needs a new code.
-- The verified payout is a publish gate, and it is not a hidden reason, because `discoverable` does not test it.
+- The verified Stripe account is a publish gate and a hidden reason.
+- The card on file and an unpaid bill past its grace days are hidden reasons.
+  - They are not publish gates.
+- [Catalog D27 — Payments setup and unpaid bills hide a listing](/docs/30-49-domains/catalog/catalog-decisions/#payments-discoverable-tests) gives the rule.
 - The pricing policy is a hidden reason, and it is not a publish gate.
 - [Catalog D12 — Listing publication](/docs/30-49-domains/catalog/catalog-decisions/#listing-publication) lists the publish gates.
 

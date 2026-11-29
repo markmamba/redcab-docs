@@ -7,7 +7,7 @@ doc_type: domain-overview
 normative: true
 status: current
 context: catalog
-last_reviewed: 2026-10-31
+last_reviewed: 2026-11-29
 supersedes:
   - The old Catalog overview page
   - The Catalog revamp design notes and schema plan (scratchpad, not published)
@@ -138,6 +138,7 @@ Each rule has one section in [Catalog decisions](/docs/30-49-domains/catalog/cat
 | Legacy geography roles | [legacy-geography-roles](/docs/30-49-domains/catalog/catalog-decisions/#legacy-geography-roles) |
 | Schema ground rules | [schema-ground-rules](/docs/30-49-domains/catalog/catalog-decisions/#schema-ground-rules) |
 | Release order | [release-order](/docs/30-49-domains/catalog/catalog-decisions/#release-order) |
+| Payments setup and unpaid bills hide a listing | [payments-discoverable-tests](/docs/30-49-domains/catalog/catalog-decisions/#payments-discoverable-tests) |
 
 ## Do not do \{#do-not-do\}
 
