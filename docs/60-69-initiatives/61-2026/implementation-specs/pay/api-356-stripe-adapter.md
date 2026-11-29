@@ -98,7 +98,7 @@ The test provider is `acct_1Uglxp7iN05D4raO`.
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
 | 1 | `verified` means card payments are `active`: `details_submitted` and `charges_enabled`. Payouts do not count. | Also payouts on. Any row. | Payouts are manual and off at first, so a listing would stay hidden for a long time. |
-| 2 | Add the official gem `stripe` 21.1.0. The gem has `client.v2.core.accounts`, `client.v2.core.account_links` and `Stripe::Webhook.construct_event`. | `Net::HTTP`. `faraday`. | The gem checks the signature and the age of `t` (300 seconds), and it ships its own RBI. |
+| 2 | Add the official gem `stripe` 21.1.0. The gem has `client.v2.core.accounts`, `client.v2.core.account_links` and `Stripe::Webhook.construct_event`. | `Net::HTTP`. `faraday`. | The gem checks the signature and the age of `t` (300 seconds). |
 | 3 | Pin the Stripe API version to `2026-11-18.endive` in the client and in each webhook endpoint. | The account default. | The API version sets the shape of the payload. |
 | 4 | One webhook URL, `POST /shared/payments/provider_events/stripe`. The adapter checks the platform secret first, then the Connect secret. | A second URL with a pseudo header. | No route change, no controller change, and no change of the abstract `Adapter` signature. |
 | 5 | The adapter reads the account again from Stripe on every account event and maps the fresh data. | Map the event body. | `OrderingGuard` drops an event with the same second. A fresh read gives the newest state. |
@@ -127,7 +127,9 @@ The existing route receives the Stripe events, so no route changes.
 - It creates the account only when `existing_provider_ref` is empty.
   - Request: `POST /v2/core/accounts` with the key `merchant_onboarding:{company.id}:account`.
   - The body has `dashboard: full`, `identity.country: jp`, `identity.entity_type: company`, and the `metadata` key `provider_company_uuid`.
-  - The body sets `fees_collector`, `losses_collector` and `requirements_collector` to `stripe`.
+  - The body sets `fees_collector` and `losses_collector` to `stripe`.
+  - The gem has no request field for `requirements_collector`.
+  - With `dashboard: full`, Stripe sets it to `stripe`.
   - The body asks for the merchant configuration with `card_payments`.
 - It creates an account link on every call, with a key that changes on each call.
   - Request: `POST /v2/core/account_links` with the use case `account_onboarding`, the `return_url` and the `refresh_url`.
@@ -165,8 +167,12 @@ The existing route receives the Stripe events, so no route changes.
 ### Files to create or modify (API)
 
 - `Gemfile` and `Gemfile.lock`: add `stripe` 21.1.0.
+- `sorbet/rbi/gems/stripe@21.1.0.rbi`: generate with `bundle exec tapioca gem stripe`.
+  - The file is 16.7 MB.
+- `sorbet/rbi/shims/stripe_v2_amount.rbi`: a shim for `Stripe::V2::Amount`, which tapioca does not write.
 - `app/domains/payments/adapters/stripe_provider.rb`: new class.
 - `app/domains/payments/adapters/unused_event_error.rb`: new error, like `invalid_event_payload_error.rb`.
+- `app/domains/payments/adapters/provider_request_error.rb`: new error with a `reason` for each kind of Stripe failure.
 - `app/domains/payments/adapters/registry.rb`: add the key `stripe`.
 - `app/domains/payments/adapters/adapter.rb` and `fake_provider.rb`: add `existing_provider_ref` to `initiate_merchant_onboarding`.
 - `app/domains/payments/adapters/capability_values.rb` and `compliance_assertion.rb`: add the direct charge settlement model.
