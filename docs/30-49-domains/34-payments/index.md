@@ -7,7 +7,7 @@ doc_type: domain-overview
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-11-28
+last_reviewed: 2026-11-30
 ---
 
 ## TL;DR \{#payments-overview\}
@@ -36,6 +36,8 @@ It lists the words, the rule index and the first questions with their answers.
 Status: current.
 
 The principal developer approved D1 to D13 on 2026-11-28.
+
+The principal developer approved D14 and D15 on 2026-11-30.
 
 The owner and a lawyer must still confirm them in writing, and [Open questions](./payments-decisions.md#open-forks) lists each item.
 
@@ -85,3 +87,5 @@ Each rule has one section in [Payments decisions](./payments-decisions.md#paymen
 | The monthly bill counts completed bookings | [monthly-bill-rules](./payments-decisions.md#monthly-bill-rules) |
 | A bank dispute holds the commission of the booking | [dispute-holds-commission](./payments-decisions.md#dispute-holds-commission) |
 | The unpaid bill settings and the team overrides | [unpaid-bill-and-overrides](./payments-decisions.md#unpaid-bill-and-overrides) |
+| The payment start answers carry their own codes | [payment-error-codes](./payments-decisions.md#payment-error-codes) |
+| A return address must be on the Red Cab website | [payment-return-url](./payments-decisions.md#payment-return-url) |
