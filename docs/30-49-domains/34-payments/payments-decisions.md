@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-11-28
+last_reviewed: 2026-11-30
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -26,6 +26,8 @@ last_reviewed: 2026-11-28
 Rulings are recorded here once.
 
 The principal developer approved D1 to D13 on 2026-11-28, and the owner and a lawyer still confirm them in writing.
+
+The principal developer approved D14 and D15 on 2026-11-30.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -435,6 +437,72 @@ An unpaid monthly bill hides the listings of the company after the grace days.
 | The team marks a bill paid outside Stripe | Red Cab would hold a payment that Stripe does not know, and the audit shows less. |
 | Suspend the whole company at the end of the grace | It also blocks the provider portal, and it is stronger than the owner asked. |
 
+## D14 — The payment start answers carry their own codes (2026-11-30) \{#payment-error-codes\}
+
+The payment start action gives one `code` for each of five failures.
+
+- The web shows the right message for each code.
+- The action is `POST /tourists/bookings/checkout_sessions/:checkout_session_id/payment_attempts`.
+- The web reads the `code`, and never the `title`.
+- Each code has one status and one action for the tourist, as the table shows.
+
+| Code | Status | When it happens | What the tourist does |
+| --- | --- | --- | --- |
+| `payment_already_paid` | 409 | A `Payments::Charge` with `status: "succeeded"` exists for the checkout session. | Open the booking. Nothing is left to pay. |
+| `payment_in_progress` | 409 | Stripe has the payment, and Red Cab waits for the Stripe event `checkout.session.completed`. | Wait, then check the booking. |
+| `payment_preparing` | 409 | Another request makes the payment page at this moment. | Wait a few seconds, then try again. |
+| `payment_session_expired` | 422 | The Stripe payment page has ended. | Choose the tour time again. |
+| `payment_refused` | 422 | Stripe refused the payment request. | Check the booking, then try again. |
+
+### Why \{#payment-error-codes-why\}
+
+- Three answers share the status 409, and two share the status 422.
+- The status alone does not tell the web what to show.
+- Each answer needs its own message and its own next step for the tourist.
+- The web shows the message in English or in Japanese, and the `title` of the API is English only.
+
+### What changes with it \{#payment-error-codes-changes\}
+
+- The manager `Payments::Charges::TouristsCreateManager` passes the `code:` at each of the five raise sites.
+- The test `test/shared/errors/error_code_contract_test.rb` pins the five codes.
+- The web constants hold the five codes.
+- Any other failure of this action keeps its default code.
+
+### Options we did not choose \{#payment-error-codes-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| The web reads the `title` text | A change of the English text would break the web, and the web cannot translate it. |
+| Four codes, without `payment_preparing` | The answer `payment_preparing` shares the status 409 with two other answers, so the web could not tell it apart. |
+
+## D15 — A return address must be on the Red Cab website (2026-11-30) \{#payment-return-url\}
+
+The tourist payment accepts a `return_url` only when it is on the origin of the Red Cab website.
+
+- The allowed origin is the scheme, the host and the port of `web_base_url` in `config/red_cab.yml`.
+- The path and the query of the address can be anything.
+- An address on another origin gives a validation error on `return_url`, and Red Cab makes no Stripe call.
+- A missing `web_base_url` allows nothing.
+
+### Why \{#payment-return-url-why\}
+
+- The `return_url` becomes the `success_url` and the `cancel_url` of the Stripe Checkout Session.
+- The tourist comes back to that address after the payment page.
+- A foreign address would send a tourist from the Stripe page to another site.
+
+### What changes with it \{#payment-return-url-changes\}
+
+- The validator `Payments::Charges::TouristsCreateValidator` checks the origin.
+- The tests of the payment start use `http://localhost:5173`, which is the `web_base_url` of the test environment.
+- A second web host needs a new ruling and a new setting.
+
+### Options we did not choose \{#payment-return-url-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| A new list `payment_return_origins` in `config/red_cab.yml` | It is one more setting to keep in step with `web_base_url`, and one origin is enough now. |
+| Any http or https host, the code before this ruling | A tourist could be sent to any site after the payment. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -466,3 +534,4 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which Latin statement name does a provider use, and does onboarding ask for it? | Yes, ask at onboarding. The default is only the letter `M`. | Build |
 | Does Stripe bill the Climate contribution that the hosted page shows, and can the platform turn it off for a provider? | Ask Stripe. | Launch |
 | Who turns on the payouts of a provider? | The provider, in its Stripe dashboard. Payouts are manual and off at first, and funds arrive after about 4 days. | Launch |
+| Does the return address of the Stripe onboarding of a provider company follow [D15](#payment-return-url)? | Yes, the same origin rule. The code does not check it yet. | Build |
