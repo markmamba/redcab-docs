@@ -4,7 +4,7 @@ sidebar_label: "API · Billing account"
 issue: "https://github.com/markmamba/red-cab-api/issues/359"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: PAY
 related:
@@ -97,7 +97,7 @@ Read these before design.
 | 14 | `Catalog::Listing.discoverable_apart_from_packages` gets two scopes: `with_verified_merchant_account` and `with_active_billing_account`. Each scope embeds a query object that `Payments` owns. `Catalog::Listings::HiddenReasonsService` gets two codes. | One scope for both tests. Or scopes that name the `Payments` tables. | One scope for each test is the rule of the file. Another domain never names a table that it does not own, as `Providers::Companies::ApprovedCompaniesQuery` shows. |
 | 15 | The team company read shows `billing_setup`, which holds the two states. The controller reads them through `Payments::ProviderBillingAccounts::SetupStateRead`, inside `render_company`, and passes them in the serializer context. | A `has_one` on `Providers::Company`. | `Providers` keeps no link to a `Payments` table. |
 | 16 | The Stripe customer holds the company name and `providers_company_uuid` in its metadata. It holds no email. | Copy the Owner email. | The bill issue #362 decides what Stripe sends by email. An email now would copy a value that can change. |
-| 17 | When the handler stores a new card, it sets the card as `invoice_settings.default_payment_method` of the Stripe customer. The row also keeps `provider_payment_method_ref`. | Name the payment method on each invoice only. | An open invoice that names card A keeps failing after the Owner saves card B. The default of the customer makes the retries use card B. |
+| 17 | When the handler stores a new card, it enqueues a job after the commit. The job sets the card of the row as `invoice_settings.default_payment_method` of the Stripe customer, and it retries when Stripe fails. The row also keeps `provider_payment_method_ref`. | Name the payment method on each invoice only. | An open invoice that names card A keeps failing after the Owner saves card B. The default of the customer makes the retries use card B. |
 | 18 | A later charge that needs a bank confirmation is a failed charge of the monthly bill. The bill issue #362 handles it. | Test it in the sandbox now. | The principal developer chose this on 2026-12-01. See the open questions. |
 | 19 | The Manager works in this order. It creates the Stripe customer with the key `billing_customer:{providers_company.uuid}`. It then finds or inserts the row and commits. It then starts the setup page with a random key. It sets `card_setup_started_at` only after the page exists. | Create the row first. Or use one transaction around the Stripe calls. | The customer key makes a retry return the same customer. A second setup page is harmless, because no money moves. |
 | 20 | Two Owners who start at the same moment get one row. The Manager uses `create_or_find_by` and rescues `ActiveRecord::RecordNotUnique`. | Let the unique index raise a `500`. | Several Owners can exist in one company. The unique index is the last guard, and the Manager handles it. |
@@ -108,6 +108,10 @@ Read these before design.
 | 25 | `Catalog::Listings::ProvidersPublishValidator` calls `with_verified_merchant_account`, and the message changes to "Connect your Stripe account before publishing." The check of the payment start stays as it is. | Leave the old message. | The fact "Stripe is `verified`" then has one home. Catalog D27 names the new wording. A later issue can remove the second check. |
 | 26 | The shared test helpers give a company a `verified` merchant account and an `active` billing account by default, with a flag to turn each off. | Fix each test file. | About 40 test files read `discoverable`, and the helpers are the one place that builds the company. |
 | 27 | The rollout order is: issue #369 registers `checkout.session.completed` on the platform endpoint, then the code deploys, then each Owner saves a card. | Deploy first. | Before the Owner saves a card, no listing is discoverable. Without the event, no card can become `active`. |
+| 28 | A Stripe event that holds a payment method that is not a card is stored, and the handler ends it as `failed`. | Refuse the event in the adapter. | A refused event leaves no row, so an operator cannot see it. A `failed` event shows in `payments_provider_events`. |
+| 29 | The adapter turns a Connect checkout event into a payment event only when the session has `mode: "payment"`. | Test the payment status only. | A setup page of a provider account is not a charge. An expired setup page must not become `payment_failed`. |
+| 30 | The two gate queries count only rows of the configured payment provider. | Count every row. | A row of another provider, for example `fake_provider`, must never open the gate in a Stripe environment. |
+| 31 | The Stripe setup page asks for an email and saves it on the customer. The API sends no email. | Send the Owner email. | Decision 16 keeps the customer free of a copied email. Issue #362 decides which email the invoice uses. |
 
 ## API contract
 
@@ -141,9 +145,12 @@ The `billing_account` object:
 Create these files:
 
 - `app/domains/payments/provider_billing_account.rb` (the model, with enums and associations, with no validation).
-- `app/domains/payments/provider_billing_accounts/providers_show_request.rb`, `providers_show_manager.rb`.
+- `app/domains/payments/provider_billing_accounts/providers_show_manager.rb`.
+  - The read has no parameters, so it has no Request.
 - `app/domains/payments/provider_billing_accounts/providers_card_setup_create_request.rb`, `providers_card_setup_create_validator.rb`, `providers_card_setup_create_manager.rb`.
 - `app/domains/payments/provider_events/handlers/billing_card_saved_manager.rb`.
+  - It enqueues the job after the commit.
+- `app/jobs/payments/provider_billing_accounts/set_default_payment_method_job.rb`.
   - It sets the default payment method of the customer through the adapter call `set_default_payment_method`.
 - `app/domains/payments/adapters/card_setup_handoff.rb` and `app/domains/payments/adapters/saved_card.rb` (plain data objects).
 - `app/domains/payments/return_urls/origin_check_service.rb`.
@@ -174,7 +181,8 @@ Change these files:
 - `app/domains/catalog/listings/hidden_reasons_service.rb`: add the codes `merchant_account_not_verified` and `billing_card_not_active`.
 - `app/domains/providers/team_company_detail_serializer.rb`: add `billing_setup`.
 - `app/controllers/team/providers/companies_controller.rb`: pass the setup state in the context.
-- `docs/db/payments.dbml`, `docs/db/redcab.dbml`, `docs/db/payments.dbdiagram`, `docs/db/redcab.dbdiagram`, `db/schema.rb`: match the migration.
+- `docs/db/payments.dbml`, `docs/db/redcab.dbml`, `db/schema.rb`: match the migration.
+  - The two `dbdiagram` files are exports, and nobody edits them by hand.
   - The comment of `payments_provider_events.canonical_event_type` lists `billing_card_saved`.
 - `test/support/catalog_geography_test_helper.rb`: build a `verified` merchant account and an `active` billing account by default.
 - `docs/30-49-domains/31-catalog/models/listings-and-packages.md` (in `redcab-docs`): list the two new hidden-reason codes.
@@ -185,7 +193,7 @@ Change these files:
 - Transaction boundaries:
   - The Manager of the card setup follows decision 19: customer, then row, then setup page.
   - The event handler updates the row in one transaction and makes no Stripe call inside it.
-  - The handler sets the default payment method after the commit.
+  - The job sets the default payment method after the commit.
   - No Service opens a transaction.
 - Snapshots: no snapshot changes.
 - Events: no domain event is published, because no consumer exists yet.
@@ -203,7 +211,9 @@ set_default_payment_method(customer_ref:, payment_method_ref:)        # returns 
 - `CardSetupHandoff` holds `kind`, `url`, `provider_ref` and `expires_at`.
 - `SavedCard` holds `payment_method_ref`, `brand`, `last4`, `exp_month` and `exp_year`.
 - The adapter reads the saved card in `verify_and_normalize_event`, so a failed Stripe read raises before the answer `202`.
-- The handler calls `set_default_payment_method` after it commits the row, and a failed call leaves the event `failed` for replay.
+- The handler enqueues the job `SetDefaultPaymentMethodJob` after it commits the row.
+- The job reads the card from the row and retries when Stripe fails.
+- So the last run always moves Stripe to the card that the row shows.
 
 ### The table
 
@@ -256,7 +266,7 @@ Taro is the Owner of a bus company, and the team approved it and its Stripe acco
 6. Stripe sends `checkout.session.completed` with `mode: "setup"` and `customer: "cus_123"` to the platform endpoint.
 7. The adapter reads the card from Stripe with `fetch_saved_card`, and it makes a `billing_card_saved` event with the card in `event_data`.
 8. The handler sets `card_status: "active"`, `card_brand: "visa"`, `card_last4: "4242"` and the expiry.
-   - After the commit, it sets the card as the default payment method of `cus_123`.
+   - After the commit, a job sets the card as the default payment method of `cus_123`.
 9. The listings of the company are now discoverable, and before step 8 a tourist finds none of them.
 10. A Staff member calls `GET /providers/payments/billing_account` and sees `card_status: "active"` and no card data.
 
@@ -288,48 +298,48 @@ The setup gate hides every listing of a company with no `active` card.
 
 ### API
 
-- [ ] Write the DBML, the migration and the migration test.
-- [ ] Add the model `Payments::ProviderBillingAccount`.
-- [ ] Add the three adapter calls to the interface, `StripeProvider` and `FakeProvider`.
-- [ ] Make `StripeProvider` read the platform setup event and the saved card.
-- [ ] Add the event type, the handler and the registry entry.
-- [ ] Extract `Payments::ReturnUrls::OriginCheckService`.
-- [ ] Add the two query objects, and let the scopes use them.
-- [ ] Change the shared test helpers, and update `hidden_reasons_service_test.rb` for 8 queries and the new codes.
-- [ ] Rewrite the publish message, and add the Catalog model page codes.
-- [ ] Check that `SharedCreateManager` does not answer `202` when the adapter raises a provider error.
-- [ ] Run `bundle exec srb tc` on `main` and write the count here before coding.
-- [ ] Add the two routes, the controllers and the Managers.
-- [ ] Add the two scopes, the two tests and the two hidden-reason codes.
-- [ ] Add `billing_setup` to the team company read.
-- [ ] Run a sandbox card setup, and check the row and the listing.
+- [x] Write the DBML, the migration and the migration test.
+- [x] Add the model `Payments::ProviderBillingAccount`.
+- [x] Add the four adapter calls to the interface, `StripeProvider` and `FakeProvider`.
+- [x] Make `StripeProvider` read the platform setup event and the saved card.
+- [x] Add the event type, the handler and the registry entry.
+- [x] Extract `Payments::ReturnUrls::OriginCheckService`.
+- [x] Add the two query objects, and let the scopes use them.
+- [x] Change the shared test helpers, and update `hidden_reasons_service_test.rb` for 8 queries and the new codes.
+- [x] Rewrite the publish message, and add the Catalog model page codes.
+- [x] Check that `SharedCreateManager` does not answer `202` when the adapter raises a provider error.
+- [x] Run `bundle exec srb tc` on `main` and write the count here before coding.
+- [x] Add the two routes, the controllers and the Managers.
+- [x] Add the two scopes, the two tests and the two hidden-reason codes.
+- [x] Add `billing_setup` to the team company read.
+- [x] Run a sandbox card setup, and check the row and the listing.
 
 ### Docs
 
-- [ ] Set this spec to `status: implemented` after the merge.
+- [x] Set this spec to `status: implemented` after the merge.
 
 ## Acceptance criteria
 
-- [ ] An Owner saves a sandbox card, and the Owner read shows the brand, last four digits and expiry (US-1).
-- [ ] A second save replaces the card, and the status stays `active` during the change (US-2).
-- [ ] A new card becomes the default payment method of the Stripe customer (US-2).
-- [ ] A Staff member reads `card_status` and no card data (US-3).
-- [ ] A Staff member gets `403` with `code: "provider_owner_required"` when it starts the setup page (US-3).
-- [ ] A listing of a company with no `verified` Stripe account is not discoverable (US-4).
-- [ ] A listing of a company with no `active` card is not discoverable (US-4).
-- [ ] The listing returns when both are done (US-4).
-- [ ] A `return_url` on another origin gives `422` and no Stripe call (D15).
-- [ ] The adapter ignores a setup event on the Connect endpoint.
-- [ ] The adapter ignores a platform setup event with no `customer` or no company uuid.
-- [ ] The adapter ignores `checkout.session.expired` and `mode: "payment"` on the platform endpoint.
-- [ ] A failed Stripe read gives an answer other than `202`, and a retry stores the card.
-- [ ] Two starts at the same moment make one row and one Stripe customer.
-- [ ] A company uuid that differs from the row ends the event as `failed`.
-- [ ] The provider JSON never holds `provider_customer_ref` or `provider_payment_method_ref`.
-- [ ] The publish message names the Stripe account.
-- [ ] The handler ignores an event that is older than `last_provider_event_at`.
-- [ ] The team company read shows `billing_setup` (US-5).
-- [ ] No column holds a full card number.
+- [x] An Owner saves a sandbox card, and the Owner read shows the brand, last four digits and expiry (US-1).
+- [x] A second save replaces the card, and the status stays `active` during the change (US-2).
+- [x] A new card becomes the default payment method of the Stripe customer (US-2).
+- [x] A Staff member reads `card_status` and no card data (US-3).
+- [x] A Staff member gets `403` with `code: "provider_owner_required"` when it starts the setup page (US-3).
+- [x] A listing of a company with no `verified` Stripe account is not discoverable (US-4).
+- [x] A listing of a company with no `active` card is not discoverable (US-4).
+- [x] The listing returns when both are done (US-4).
+- [x] A `return_url` on another origin gives `422` and no Stripe call (D15).
+- [x] The adapter ignores a setup event on the Connect endpoint.
+- [x] The adapter ignores a platform setup event with no `customer` or no company uuid.
+- [x] The adapter ignores `checkout.session.expired` and `mode: "payment"` on the platform endpoint.
+- [x] A failed Stripe read gives an answer other than `202`, and a retry stores the card.
+- [x] Two starts at the same moment make one row and one Stripe customer.
+- [x] A company uuid that differs from the row ends the event as `failed`.
+- [x] The provider JSON never holds `provider_customer_ref` or `provider_payment_method_ref`.
+- [x] The publish message names the Stripe account.
+- [x] The handler ignores an event that is older than `last_provider_event_at`.
+- [x] The team company read shows `billing_setup` (US-5).
+- [x] No column holds a full card number.
 
 ## Verification
 
@@ -354,7 +364,7 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | Question | Proposed default | Blocks |
 | --- | --- | --- |
 | What does a later charge do when it needs a bank confirmation? | It is a failed charge of the monthly bill. Issue #362 handles it. Nobody tested it in the sandbox. | Issue #362 |
-| Which email does Stripe use for the invoice of the monthly bill? | Issue #362 decides. The customer holds no email now. | Issue #362 |
+| Which email does Stripe use for the invoice of the monthly bill? | Issue #362 decides. The Stripe setup page saves the email that the Owner types on the customer. | Issue #362 |
 | Must the platform endpoint list `checkout.session.completed`? | Yes. Issue #369 registers it for each hosted environment. | Hosted use |
 | Does a later issue remove the check of `verified` in the payment start validator, because `discoverable` covers it? | Yes, a later cleanup. | Nothing now |
 | Does a card that a Stripe card updater changes need a handler? | Yes, in a later issue, for the event `payment_method.automatically_updated`. | Nothing now |
@@ -366,3 +376,4 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | --- | --- | --- |
 | 2026-12-01 | Opus agent (senior payments review) | Ready with changes. We applied all 12 findings. |
 | 2026-12-01 | Mark Henson Bautista | Approved |
+| 2026-12-01 | Opus agent (code review of PR #372) | Approve with changes. We fixed all 10 findings. |

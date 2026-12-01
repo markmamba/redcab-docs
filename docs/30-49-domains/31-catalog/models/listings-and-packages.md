@@ -255,12 +255,16 @@ The codes follow the tests of `discoverable_apart_from_packages` and the availab
 | `no_active_pricing_policy` | The listing has no active pricing policy. |
 | `no_available_package` | No package of the listing is available. |
 | `company_not_approved` | The company does not have the status `approved`. |
+| `merchant_account_not_verified` | The company has no Stripe account with the status `verified`. |
+| `billing_card_not_active` | The company has no billing account with the card state `active`. |
 
 - A draft gets the list too, so the provider sees what to fix before publishing.
+- The codes come in the order of the table.
 - A new test of `discoverable_apart_from_packages` needs a new code.
 - The verified Stripe account is a publish gate and a hidden reason.
-- The card on file and an unpaid bill past its grace days are hidden reasons.
-  - They are not publish gates.
+- The card on file is a hidden reason, and it is not a publish gate.
+- An unpaid bill past its grace days is a hidden reason, and it is not a publish gate.
+  - A later issue adds its code.
 - [Catalog D27 — Payments setup and unpaid bills hide a listing](/docs/30-49-domains/catalog/catalog-decisions/#payments-discoverable-tests) gives the rule.
 - The pricing policy is a hidden reason, and it is not a publish gate.
 - [Catalog D12 — Listing publication](/docs/30-49-domains/catalog/catalog-decisions/#listing-publication) lists the publish gates.
