@@ -482,7 +482,9 @@ The tourist payment accepts a `return_url` only when it is on the origin of the 
 - The allowed origin is the scheme, the host and the port of `web_base_url` in `config/red_cab.yml`.
 - The path and the query of the address can be anything.
 - An address on another origin gives a validation error on `return_url`, and Red Cab makes no Stripe call.
+- The address cannot hold userinfo, which is a name or a password before the host.
 - A missing `web_base_url` allows nothing.
+- Production has no default for `web_base_url`, so it never falls back to localhost.
 
 ### Why \{#payment-return-url-why\}
 
