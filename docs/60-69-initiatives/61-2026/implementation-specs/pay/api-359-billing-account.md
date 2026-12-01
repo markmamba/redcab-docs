@@ -4,7 +4,7 @@ sidebar_label: "API · Billing account"
 issue: "https://github.com/markmamba/red-cab-api/issues/359"
 repos:
   - red-cab-api
-status: draft
+status: approved
 phase: 2
 context: PAY
 related:
@@ -364,4 +364,5 @@ These items are proposed, not agreed, and no page may treat them as rules.
 
 | Date | Reviewer | Outcome |
 | --- | --- | --- |
-| | | |
+| 2026-12-01 | Opus agent (senior payments review) | Ready with changes. We applied all 12 findings. |
+| 2026-12-01 | Mark Henson Bautista | Approved |
