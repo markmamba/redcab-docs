@@ -110,7 +110,7 @@ Read these before design.
 | 17 | The statement states are `draft`, `open`, `paid`, `failed` and `carried`. A new statement with `amount_due_jpy > 0` is `draft`. | A state `void`. | No override exists yet. Issue #363 adds overrides and may add a state. |
 | 18 | The builder inserts the statement header first, inside one transaction for the company. A second run that hits the unique index on (`providers_company_id`, `billing_month`) skips that company. The skip is a rescue of `ActiveRecord::RecordNotUnique` outside the transaction block. | Lock the billing account row. | The unique index is the last guard. After a unique error, PostgreSQL ends the transaction, so the rescue must be outside it. |
 | 19 | A company with no billing account, or no active card, still gets a statement. The send manager does nothing for it, and the statement stays `draft`. | Skip the company. | A skipped company would never be billed. The team sees the `draft` statement. |
-| 20 | When a card becomes the default payment method, `SetDefaultPaymentMethodJob` enqueues the send job for each `draft` statement of the company. The monthly run also enqueues the send job for every `draft` statement. | Wait for the next monthly run. | A company that saves its card waits no longer than a few minutes. The send always runs after the default payment method is set. |
+| 20 | When a card becomes the default payment method, `SetDefaultPaymentMethodJob` enqueues the send job for each `draft` statement of the company. The monthly run also enqueues the send job for every `draft` statement. | Wait for the next monthly run. | A company that saves its card waits no longer than a few minutes. The send manager sends only when `payments_provider_billing_accounts.default_payment_method_ref` equals `provider_payment_method_ref`. The job writes that column after Stripe accepts the call, so Stripe never charges a customer that has no default card. |
 | 21 | The send manager has three steps. Step 1: if the statement has no `provider_invoice_ref`, the adapter makes a draft invoice, and the manager saves the ref at once in its own transaction. Step 2: the adapter reads the invoice by the ref, adds the invoice item when the invoice has none, and finalizes it when it is a draft. Step 3: the manager saves the invoice page address, and sets `open` when the state is still `draft`. | One adapter call that does all three Stripe calls. | An idempotency key can expire before a late retry. The stored ref lets a retry continue from the real state of the invoice, so it never makes a second invoice. |
 | 22 | The adapter makes the draft invoice with `collection_method: "charge_automatically"`, `auto_advance: false`, `pending_invoice_items_behavior: "exclude"` and the metadata `statement_reference` (the `uuid` of the statement). The finalize call sets `auto_advance: true`. | Let a new invoice take pending items and finalize by itself. | With `auto_advance: false`, Stripe never finalizes a stray draft by itself. With `auto_advance: true` at finalize, Stripe charges the card and retries a failed charge for about 14 days. |
 | 23 | The adapter does not call the Stripe pay action. If the sandbox shows that Stripe waits too long to charge, the adapter calls pay after finalize. It then treats a card decline and "already paid" as normal results, and not as errors. | Always call pay. | A decline that the adapter maps to a connection error would make the job retry and charge the card many times. The event `invoice.payment_failed` drives the state. |
@@ -124,9 +124,13 @@ Read these before design.
 | 31 | The monthly job builds each company in its own call. It rescues an error for one company outside the transaction, reports it to Sentry and continues with the next company. | One failure stops the run. | A data error of one company must not stop the bill of every other company. |
 | 32 | The statement list orders by `billing_month` descending, then `id` descending. The provider reads keep the suspended-company gate of `Providers::BaseController`. The approval gate does not apply, because a read changes nothing. | No default order. | A page needs a stable order. A suspended company reads nothing, as for every other provider route. |
 | 33 | The team and provider reads use serializers for their actor. The provider serializer never holds `provider_invoice_ref` or `payment_provider`. | One shared serializer. | AGENTS.md says each actor has its own serializer. |
-| 34 | The routes for the totals use their own resource: `GET /team/payments/commission_statement_monthly_totals`. The manager counts the distinct months in a separate query. | A custom action on the statements controller. | A controller has CRUD actions only. A grouped `.count` returns a hash, which breaks the page count. |
+| 34 | The routes for the totals use their own resource: `GET /team/payments/commission_statement_monthly_totals`. The manager counts the distinct months in a separate query. | A custom action on the statements controller. | A controller has CRUD actions only. The manager returns a grouped relation of billing months. Pagy 43 turns the grouped count into the number of groups, and a test checks the page count. |
 | 35 | The Stripe customer email is not set by the API. The Stripe setup page asks for an email. A sandbox step checks if it lands on the customer. | Send the Owner email. | [Payments D3](/docs/30-49-domains/payments/payments-decisions/#commission-monthly-bill) needs no email in code. For automatic collection, Stripe sends a receipt or a failure notice only when the account settings allow it. |
 | 36 | Both tables carry a `currency` column with default `'JPY'`. The lines table carries `updated_at`, and the model makes every column `attr_readonly`. | No currency, and no `updated_at` on lines. | `db/AGENTS.md` requires both on money tables. |
+| 37 | `SendManager` raises `Errors::InternalServerError` when the invoice status that the adapter returns is not `open` or `paid`. | Set `open` for any status. | A person can void the draft in the Stripe dashboard. A void invoice has no event that moves the statement, so the guard must stop. |
+| 38 | `SendJob` stops and reports to Sentry on a `ProviderRequestError` with the reason `invalid_request` or `authentication`. It retries every other reason. | Retry every error. | Stripe saves an error answer for 24 hours for one idempotency key. A retry within that time gets the same error, and the statement stays `draft` until the next monthly run. |
+| 39 | `CommissionStatement#lines` is ordered by `id`. | No order. | The detail JSON must give the lines in the same order for each request. |
+| 40 | The adapter never calls the Stripe pay action. A test checks it. | Call pay after finalize. | A card decline is an event, and a retry of pay would charge the card many times. |
 
 ## API contract
 
@@ -186,8 +190,11 @@ Create these files:
 - `app/domains/payments/commission_statements/build_monthly_manager.rb`.
   - It takes `billing_month:` and `reference_time:`.
   - It builds the statements of one company, and it returns the statement or `nil`.
-- `app/domains/payments/commission_statements/unbilled_booking_lines_query.rb` and `adjustment_candidates_query.rb`.
-  - They return `ActiveRecord::Relation` values.
+- `app/domains/payments/commission_statements/unbilled_orders_query.rb`.
+  - It returns an `ActiveRecord::Relation`.
+- `app/domains/payments/commission_statements/billed_orders_fetch_service.rb`, `company_ids_to_bill_service.rb` and `refund_totals_fetch_service.rb`.
+  - They read the refunds and the lines with grouped queries.
+- `app/domains/payments/commission_statements/billed_order.rb` (a plain data object).
 - `app/domains/payments/commission_statements/line_amounts.rb` (a plain data object) and `compute_line_amounts_service.rb`.
 - `app/domains/payments/commission_statements/send_manager.rb`.
   - It owns the three steps of decision 21.
@@ -195,12 +202,14 @@ Create these files:
 - `app/domains/payments/commission_statement_monthly_totals/team_index_*` and a plain data object `monthly_total.rb`.
 - `app/domains/payments/provider_events/handlers/billing_invoice_paid_manager.rb` and `billing_invoice_payment_failed_manager.rb`.
 - `app/domains/payments/commission_statements/invoice_event_validator.rb`.
+- `app/domains/payments/provider_events/handlers/invoice_event_support.rb`.
+  - The two invoice handlers share its three steps.
 - `app/domains/payments/adapters/invoice_handoff.rb` (a plain data object).
 - `app/domains/payments/serializers/team_commission_statement_*_serializer.rb`, `providers_commission_statement_*_serializer.rb`, `*_commission_statement_line_embedded_serializer.rb` and `team_commission_statement_monthly_total_serializer.rb`.
 - `app/jobs/payments/commission_statements/build_monthly_job.rb` and `send_job.rb`.
 - `app/controllers/team/payments/commission_statements_controller.rb` and `commission_statement_monthly_totals_controller.rb`.
 - `app/controllers/providers/payments/commission_statements_controller.rb`.
-- Three migrations: the two new tables, and `change_column_comment` for `payments_provider_events.canonical_event_type`.
+- Four migrations: the two new tables, `change_column_comment` for `payments_provider_events.canonical_event_type`, and the new column `payments_provider_billing_accounts.default_payment_method_ref`.
 - Tests for each class above, and a migration test that checks each constraint.
 
 Change these files:
@@ -210,7 +219,8 @@ Change these files:
 - `app/domains/payments/adapters/adapter.rb`, `stripe_provider.rb`, `fake_provider.rb` and `fake_providers/store.rb`: add `create_draft_invoice` and `complete_invoice`, and the two invoice events.
 - `app/domains/payments/adapters/capability_values.rb`: add `billing_invoice_paid` and `billing_invoice_payment_failed`.
 - `app/domains/payments/provider_events/handler_registry.rb`: add the two entries.
-- `app/jobs/payments/provider_billing_accounts/set_default_payment_method_job.rb`: enqueue the send job for each `draft` statement after the call succeeds.
+- `app/jobs/payments/provider_billing_accounts/set_default_payment_method_job.rb`: save `default_payment_method_ref` after the call succeeds, then enqueue the send job for each `draft` statement.
+- `app/domains/payments/adapters/provider_request_error.rb`: add `retryable?`.
 - `docs/db/payments.dbml`, `docs/db/redcab.dbml` and `db/schema.rb`: match the migrations.
   - The comment of `payments_provider_events.canonical_event_type` lists the two new values.
 - `sorbet/rbi/dsl/…`: run `bin/tapioca dsl` for the two models and the two jobs.
@@ -512,6 +522,10 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | Does the commission include consumption tax, and does the invoice carry the registered number? | Ask the Red Cab owner and a tax adviser. | Launch |
 | What does a provider cancellation do to the booking state? | Not designed. See the [Payments open questions](/docs/30-49-domains/payments/payments-decisions/#open-forks). | Launch |
 | Does a statement that stays `draft` because of a missing card need an alert for the team? | A later issue adds it. The team sees the state now. | Nothing now |
+| What happens when the Stripe customer has a balance, or an invoice is marked paid outside Stripe? | The event `invoice.paid` ends as `failed`, because `amount_paid` is not `amount_due_jpy`. Issue #363 (overrides) handles it. This is a known limit. | Issue #363 |
+| Which bookings does the first enabled run bill? | Every unbilled completed booking since launch. A refund that the provider made in the Stripe dashboard before issue #360 has no row, so that booking is billed in full. Issue #360 must record the old refunds, or the team sets a first billable month. | Turning on the scheduler entry |
+| Does a booking that moves to `refunded` before its first build get a booking line? | No. Only `completed` bookings get a first booking line. Issue #360 must confirm that `refunded` means a full refund only. | Issue #360 |
+| Do the refund queries stay fast as the history grows? | Not yet. The build loads the ids of all billed bookings of a company. A later issue moves this into grouped SQL, with an explain plan. | Nothing now |
 
 ## Review record
 
@@ -519,3 +533,4 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | --- | --- | --- |
 | 2026-12-03 | Opus agent (senior payments review) | Not ready. The principal developer approved all 18 findings, and we applied them. |
 | 2026-12-03 | Mark Henson Bautista | Approved |
+| 2026-12-03 | Opus agent (code review of the branch) | Ready with changes. We fixed the findings that the principal developer approved, and this page lists the others as known limits. |\n
