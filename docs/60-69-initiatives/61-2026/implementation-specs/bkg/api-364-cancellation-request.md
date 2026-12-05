@@ -18,7 +18,7 @@ related:
 - Adds one tourist route that saves a cancellation request on a booking.
 - Adds the columns `bookings_orders.cancellation_requested_at` and `bookings_orders.cancellation_request_message`.
 - Shows both columns in the tourist and provider booking reads.
-- Publishes the event `Bookings::CancellationRequested` after the commit.
+- Publishes the event `Bookings::Events::CancellationRequested` after the commit.
 - Sets `bookings_orders.cancellation_initiator` to `tourist` when a refund follows a request.
 - Replaces the old fee text in the comments of the cancellation columns.
 - Does NOT ship the refund, because the provider refunds in its own Stripe dashboard.
@@ -58,7 +58,7 @@ Evidence: `db/schema.rb` (table `bookings_orders`), `docs/db/bookings.dbml`, `co
 | open request | A request on a booking that has `status: "confirmed"`. |
 | closed request | A request on a booking that has `status: "completed"`, `"cancelled"` or `"refunded"`. |
 | service started | The instant `bookings_orders.service_starts_at` is now or in the past. |
-| the event `Bookings::CancellationRequested` | A past-tense fact that Red Cab publishes after the commit. Issue #365 reads it to send emails. |
+| the event `Bookings::Events::CancellationRequested` | A past-tense fact that Red Cab publishes after the commit, with the event name `CancellationRequested`. Issue #365 reads it to send emails. |
 
 ## Governing docs
 
@@ -80,14 +80,14 @@ Evidence: `db/schema.rb` (table `bookings_orders`), `docs/db/bookings.dbml`, `co
 | 4 | The validator gives `validation_error` (422) for a long message, a booking that is not `confirmed`, and a started service. | A new `code:` for each rule. | The web needs no new code. A new code needs lines on the decision page, in the contract test and in the web. |
 | 5 | A second request raises `Errors::ConflictError` (409). | A validator error. | A second request is a state conflict, and the rules in `AGENTS.md` name `ConflictError` for it. |
 | 6 | A booking of another tourist raises `Errors::NotFoundError` (404). | `ForbiddenError`. | The route does not tell a stranger that the booking exists. |
-| 7 | The manager locks the `Bookings::Order` row first. Then the validator and the "no request yet" check read the locked row. | Validate before the lock. One `UPDATE` with `WHERE cancellation_requested_at IS NULL`. | A refund can cancel the booking between a check and a lock. Reading the locked row closes that gap, and two taps at the same time stay safe. |
+| 7 | The manager locks the `Bookings::Order` row first. Then the validator and the "no request yet" check read the locked row. | Validate before the lock. One `UPDATE` with `WHERE cancellation_requested_at IS NULL`. | A refund can cancel the booking between a check and a lock. Reading the locked row closes that gap, and two taps at the same time stay safe. A test checks that the lock runs inside a transaction. The threaded test checks only the result, because test threads share one database connection. |
 | 8 | The event carries the booking and the request time. It carries no message text. | The event carries the message. | The handler reads the message from the booking, so the event holds no text of the tourist. |
 | 9 | The request strips the message, and a blank message becomes `nil`. | Keep the text as sent. | A blank message and no message mean the same, and the column has one empty value. |
 | 10 | The serializers add only the two columns. The web reads `status` to know that a request is closed. | A derived word `cancellation_request_state`. | The API does not repeat a fact that `status` holds. |
-| 11 | A full refund sets `cancellation_initiator` to `tourist` when `cancellation_requested_at` is set, and to `provider` when it is not. `Bookings::Orders::ApplyRefundService` holds the rule once. | Always `provider`. The rule in each Payments caller. | The refund followed the request of the tourist. One home stops two copies from drifting apart. |
+| 11 | A full refund sets `cancellation_initiator` to `tourist` when `cancellation_requested_at` is set and is not later than the refund time. Otherwise it sets `provider`. `Bookings::Orders::ApplyRefundService` holds the rule once. | Always `provider`. The rule in each Payments caller. Set `tourist` for any request. | Stripe can report a refund late, so a request can be newer than a refund that the provider made first. One home stops two copies from drifting apart. |
 | 12 | A booking with `service_starts_at: null` cannot take a request. | Allow the request. | A guard blocks when it cannot decide. The check constraint `bookings_orders_hold_columns_together` keeps the column filled, so this rule is a guard only. |
 | 13 | The create action returns the booking through `Bookings::Orders::TouristsShowManager`. | Return the order with no review state. | The tourist booking detail serializer needs `review_eligibility`, and the show manager builds it. |
-| 14 | The message is a one-way reason. No reply exists in Red Cab, and the provider answers through support. | A reply thread on the request. | [Bookings D2 — Red Cab support is the only message channel](/docs/30-49-domains/bookings/bookings-decisions/#support-channel) forbids a direct channel. |
+| 14 | The message is a one-way reason. The provider reads it on the booking, and no reply exists in Red Cab. The provider answers through support. | A reply thread on the request. Screening the message through support. | [Bookings D3 — A cancellation request closes with the booking status](/docs/30-49-domains/bookings/bookings-decisions/#cancellation-request-closing) states this exception to [Bookings D2 — Red Cab support is the only message channel](/docs/30-49-domains/bookings/bookings-decisions/#support-channel). |
 | 15 | No team read changes. The only team booking serializer is `Bookings::TeamDisputedOrderBaseSerializer`, which lists disputes. | Add the columns to the dispute list. | The dispute list is not a booking read. The team pages of `red-cab-web` issue #229 and the support thread of issue #361 add the team view. |
 
 ## API contract
@@ -159,7 +159,7 @@ add_check_constraint(
 | Rule | Message |
 | --- | --- |
 | The message has at most 500 characters. | `Please write a message of 500 characters or less.` |
-| `status` is `confirmed`. | `You can only ask to cancel a booking that is confirmed.` |
+| `status` is `confirmed`. | `You can only ask to cancel a booking that is confirmed. This booking is not confirmed, so please contact support.` |
 | `service_starts_at` is in the future. | `The service has already started. Please contact support.` |
 
 The manager raises `ConflictError` for a second request, and the validator reads the same locked row.
@@ -174,14 +174,15 @@ The manager raises `ConflictError` for a second request, and the validator reads
 6. After the commit, publish `Bookings::Events::CancellationRequested`.
 7. Return the booking from `Bookings::Orders::TouristsShowManager`.
 
-Message of the conflict: `You already sent a cancellation request for this booking.`
+Message of the conflict: `You already sent a cancellation request for this booking. The provider will answer through Red Cab support.`
 
 ### Refund callers
 
 `Bookings::Orders::ApplyRefundService` holds the initiator rule once.
 
 - The keyword `cancellation_initiator` becomes `is_provider_refund`, a boolean.
-- With `is_provider_refund: true`, the service writes `tourist` when `cancellation_requested_at` is set, and `provider` when it is not.
+- With `is_provider_refund: true`, the service writes `tourist` when `cancellation_requested_at` is set and is not later than `occurred_at`.
+- With `is_provider_refund: true` and no earlier request, the service writes `provider`.
 - With `is_provider_refund: false`, the service writes `nil`.
 - `Payments::ProviderEvents::Handlers::RefundSucceededManager` and `Payments::Refunds::ImportManager` pass `true`.
 - `Payments::ProviderEvents::Handlers::DisputeClosedManager` passes `false`, because a lost dispute has no initiator.
@@ -192,7 +193,8 @@ Message of the conflict: `You already sent a cancellation request for this booki
 - Bounded context: Bookings, and the refund callers are in Payments.
 - Transaction boundary: the manager owns one transaction with the row lock and the save.
 - Snapshots: the request does not touch any snapshot column.
-- Events: `Bookings::CancellationRequested` goes out after the commit, and issue #365 adds the handler.
+- Events: `Bookings::Events::CancellationRequested` goes out after the commit.
+  - No handler is registered in `Shared::DomainEvents::Publisher::HANDLERS`, so publishing does nothing until issue #365 adds one.
 
 ## Out of scope
 
@@ -232,6 +234,7 @@ Message of the conflict: `You already sent a cancellation request for this booki
 - [ ] The tourist and provider booking reads show the two columns.
 - [ ] The event is published once, after the commit.
 - [ ] A full refund after a request writes `cancellation_initiator: "tourist"`.
+- [ ] A full refund that happened before the request writes `cancellation_initiator: "provider"`.
 - [ ] No price or refund amount comes from the client.
 
 ## Verification
