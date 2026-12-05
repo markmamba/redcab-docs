@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: catalog
-last_reviewed: 2026-11-29
+last_reviewed: 2026-12-05
 supersedes:
   - FR-CAT-003 (partial)
   - FR-CAT-004 (partial)
@@ -760,6 +760,10 @@ A tourist does not find a listing in two cases.
 - [Catalog D12 — Listing publication](#listing-publication) keeps the Stripe account as a publish gate.
   - The words "verified payout" become "verified Stripe account", because `verified` no longer needs payouts.
 - A new test of `discoverable_apart_from_packages` needs a new code in `Catalog::Listings::HiddenReasonsService`, so it gets three new codes.
+  - `merchant_account_not_verified` is the code of the Stripe account test.
+  - `billing_card_not_active` is the code of the card test.
+  - `unpaid_bill_overdue` is the code of the unpaid bill test.
+- [Payments D17](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-grace-rules) sets the grace end and the 7 days of "show listings again".
 - Two pages say that the verified payout is not a hidden reason, and they change with this entry.
   - [Listings and packages](/docs/30-49-domains/catalog/models/listings-and-packages)
   - [Provider listings](/docs/30-49-domains/catalog/requirements/provider-listings)
@@ -789,5 +793,3 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | What happens to a listing whose additional destination is in a node that an admin deactivates (`OPR-10`)? | Not decided; `OPR-10` names the subtree of the primary destination | Team geography spec |
 | Has the Product Owner signed off these rulings? | Not recorded | Release |
 | Does the owner confirm the Payments rulings D1 to D13 that D27 depends on? | Not confirmed. D27 follows them. | Release |
-| How long do the listings show again after the team uses "show listings again"? | Until the bill is paid or 7 days pass. The owner decides. | Release of the unpaid bill hide |
-| Which codes does `Catalog::Listings::HiddenReasonsService` use for the three tests of D27? | `merchant_account_not_verified`, `billing_account_not_active` and `bill_past_grace`. Not agreed. | Release of each test |

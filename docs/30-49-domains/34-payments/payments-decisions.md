@@ -32,6 +32,8 @@ The principal developer approved D14 and D15 on 2026-11-30.
 
 The principal developer approved D16 on 2026-12-05.
 
+The principal developer approved D17 on 2026-12-05.
+
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
 The heading shape is `## D1 — Title (YYYY-MM-DD)` followed by a stable anchor.
@@ -560,6 +562,68 @@ A provider company that already has a Stripe account connects it to Red Cab with
 | The provider gives Red Cab an API key | Red Cab would hold a secret of the provider, and this is a high security risk. |
 | A GET route on the API as the return address | A state change must not run on a GET, and the return address must be on the web origin. |
 
+## D17 — The grace days start at the first failed charge, and the team overrides follow fixed rules (2026-12-05) \{#unpaid-bill-grace-rules\}
+
+A statement that stays `failed` after its grace days hides the listings of its company.
+
+- Only a `Payments::CommissionStatement` with `status: "failed"` counts.
+  - A statement in `draft`, `open`, `paid` or `carried` never hides a listing.
+- The grace starts at the first failed charge of the statement.
+  - A later failed charge of the same statement does not move it.
+- At its first failed charge, the statement copies the warning days and the grace days.
+  - They come from the current unpaid bill setting.
+- A change of the setting applies only to statements that fail after the change.
+- The grace ends at the time of the first failed charge plus the grace days.
+- An hourly job announces each warning once, and it never decides if a listing is visible.
+- The listing test compares the grace end time with the time now, and no stored flag says "hidden".
+- Confirmed bookings stay ([Payments D13](#unpaid-bill-and-overrides)).
+
+The team has three overrides, and each one needs a reason.
+
+- "Extend the grace" adds 1 to 30 days to the later of the grace end and now.
+- "Retry the charge" asks Stripe to charge the card again.
+  - Red Cab sets `paid` only when the Stripe event `invoice.paid` arrives.
+- "Show listings again" shows the listings until the statement is `paid` or 7 days pass.
+- An override on a statement that is not `failed` is refused.
+- Each override adds a record with the admin, the reason and the time, and nobody edits it.
+- Any active team admin can use an override, because there are no roles at launch.
+- No action marks a statement paid or changes an amount ([Payments D13](#unpaid-bill-and-overrides)).
+
+### Why \{#unpaid-bill-grace-rules-why\}
+
+- Stripe retries a failed card for about 14 days and then stops, and it leaves the invoice open.
+  - So Red Cab decides when the listings hide.
+- The first failure is the start of the case, so a later retry must not give the provider more time.
+- A copy of the days on the statement keeps a running case stable when the team changes the setting.
+- A time compare in the query needs no job to hide a listing.
+  - So a missed job cannot leave a listing visible.
+- Only Stripe knows if a charge worked, so Red Cab waits for its event.
+  - This keeps the rule that the team cannot mark a statement paid.
+
+### What changes with it \{#unpaid-bill-grace-rules-changes\}
+
+- A new setting record keeps the warning days and the grace days, as `Payments::CommissionRateSetting` keeps the rate.
+  - With no record, the starting values apply: warnings on day 1, 7 and 12, and a hide on day 14.
+- A statement gets new columns.
+  - The first failure and the grace end.
+  - The copied days and the last warning day.
+  - The end of "show listings again".
+- A new record keeps each override.
+- `Catalog::Listing.discoverable` gets a test: the company has no failed statement past its grace end.
+  - [Catalog D27](/docs/30-49-domains/catalog/catalog-decisions/#payments-discoverable-tests) gives the place of this test.
+- The provider portal and the emails show the state of the bill, as D13 says.
+  - The emails are a separate issue.
+
+### Options we did not choose \{#unpaid-bill-grace-rules-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Start the grace at the invoice date | A statement can wait one hour for its first charge, and Stripe retries for 14 days after it. |
+| Move the grace at each failed charge | A provider with a bad card would get more days for each retry. |
+| A stored hide flag that a job sets | A missed job leaves a listing visible, and a second flag must be kept in step. |
+| The retry sets `paid` at once | The team would mark a statement paid without Stripe, which D13 forbids. |
+| Roles for overrides | Nobody asked for them at launch, and a role can be added later. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -574,12 +638,11 @@ The first questions are on the [front door](./index.md#first-questions).
 | Can Stripe take the monthly bill from the provider Stripe balance? | Not at launch. A normal invoice with a card on file works, and it is tested. | Bill paid from the balance |
 | What is the commission rate? | The owner sets it. | The monthly bill job |
 | What are the starting values of the unpaid bill settings? | Warn at day 1, 7 and 12, and hide the listings at day 14. Stripe retries for about 14 days, so this fits. The owner decides, and the team changes them in the team portal. | Launch |
+| What must the team do when a bill is paid outside Stripe, or by a customer balance? | Nobody marks a Red Cab invoice paid in the Stripe dashboard. If it happens, the team uses "show listings again" every 7 days. | Launch |
 | Does Red Cab have a registered number for qualified invoices? | Ask the owner. | The monthly invoice |
 | Does passing messages between a tourist and a provider count as brokerage? | No. A lawyer must confirm it. | Support rule |
 | Does the owner confirm D1 to D13? | Pending. | Launch |
 | Does Red Cab refund a payment that it cannot honor, for example when the seat hold ended? | Yes, at once. This is an exception to D5. A platform can refund a direct charge, and the refund comes out of the provider balance. | Build |
-| Does a change of the unpaid bill settings apply only to bills that fail after the change? | Yes. The bill keeps the days that applied when it failed. | Build |
-| How long do the listings show again after the team uses "show listings again"? | Until the bill is paid or 7 days pass. The owner decides. | Build |
 | Does a lost dispute count like a full refund in the commission base? | Yes. | Build |
 | Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
