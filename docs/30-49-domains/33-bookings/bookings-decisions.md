@@ -15,7 +15,8 @@ last_reviewed: 2026-12-05
 - A tourist asks to cancel with one cancellation request, and the provider company decides the refund.
 - Red Cab support is the only message channel between a tourist and a provider company.
 - A cancellation request closes with the booking status, and a refund after a request names the tourist as initiator.
-- This domain has only these three rulings so far, and the rest of the domain is still a draft.
+- Bookings keeps one support thread for each booking, and a party reads only its own side of the talk.
+- This domain has only these four rulings so far, and the rest of the domain is still a draft.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -24,6 +25,8 @@ last_reviewed: 2026-12-05
 Rulings are recorded here once.
 
 The principal developer approved D1 and D2 on 2026-11-28, and the owner and a lawyer still confirm them in writing.
+
+The principal developer approved D3 and D4 on 2026-12-05.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -132,6 +135,73 @@ An open cancellation request closes when the booking leaves the status `confirme
 | A column for the closed date of the request | It repeats a fact that the booking status holds. |
 | Always `provider` as the initiator | It hides that the tourist asked for the cancellation. |
 
+## D4 — Bookings keeps one support thread for each booking (2026-12-05) \{#support-thread\}
+
+Bookings owns the support records, and every talk through Red Cab support belongs to one booking.
+
+In this entry, a party is the tourist or the provider company, and support is the Red Cab team.
+
+- A booking has at most one support thread, and the first message creates it.
+- A party reads the messages that it wrote and the messages that support wrote for it.
+- Support reads every message.
+- A party writes only to support.
+- A message never changes after it is saved.
+- A relay creates a new message for the other party, and it points to the source message.
+- A source message has at most one relayed copy.
+- Support may also write its own words to either party.
+- A party or support may write the first message.
+- A party can write on a booking in every status.
+- A message is plain text of up to 2000 characters, with no files.
+- Support removes contact details from a copy by hand, and Red Cab runs no automatic scan.
+- Owners and Staff of the provider company read and write.
+  - A suspended provider company cannot.
+- A party gets an email when support writes to it.
+
+A support thread has one of three states.
+
+| Event | State of the thread after it |
+| --- | --- |
+| A party writes | `open` |
+| Support writes to the provider company | `waiting_provider` |
+| Support writes to the tourist on an `open` or `waiting_provider` thread | No change |
+| Support writes to the tourist on a new or `closed` thread | `open` |
+| Support closes the thread | `closed` |
+
+A cancellation request is unanswered when all of these are true.
+
+- The booking has the status `confirmed`.
+- The tourist sent the request at least 3 days ago.
+- Red Cab recorded no succeeded refund of the booking after the request.
+- The provider company wrote no support message on the booking after the request.
+
+### Why \{#support-thread-why\}
+
+- Each talk is about one booking, and the access check is the booking check.
+- A message that never changes proves what a party wrote and what support passed on.
+- A tourist needs support most when a booking cannot take a request, so every status accepts a message.
+- A search for phone numbers also finds prices and booking numbers, and it misses numbers in words.
+- The team needs to see a silent provider company, also when the booking has no thread.
+
+### What changes with it \{#support-thread-changes\}
+
+- Two new tables hold the support threads and the support messages.
+- The team portal lists the threads by state, and it lists the unanswered requests apart.
+- The errors of the cancellation request tell the tourist to send a message to Red Cab support from the booking.
+- The cancellation request message stays outside the thread ([D3](#cancellation-request-closing)).
+- The support emails get two more kinds, one for the tourist and one for the provider Owners.
+
+### Options we did not choose \{#support-thread-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| A new `Support` domain | No support talk exists without a booking. |
+| Notifications owns the records | Notifications sends emails, and it owns no talk between people. |
+| A relay edits the message of the party | The record no longer proves what the party wrote. |
+| A relayed copy stores the original text again | The same text lives twice, and the two can differ. |
+| A cancellation request creates a thread | It puts the request message into support, against D3. |
+| One team list that mixes threads and unanswered requests | A request can have no thread, and the two lists sort in different ways. |
+| An automatic scan for contact details | It blocks good text and passes numbers that a person writes in words. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -143,8 +213,8 @@ The first questions are on the [front door](./index.md#first-questions).
 | What are the use cases of a tourist and a provider for a booking? | Only the cancellation request and support are written. | Every other ruling |
 | Does a full refund cancel the booking and release the seat? | Yes. A part refund only records the amount. The release goes through the guarded hold services only. | Build |
 | Does the provider get a decline button for a request? | No. The provider replies through Red Cab support. | Build |
-| Which domain owns the support thread and the support message records? | Bookings, because each thread belongs to a booking. | Build |
 | How long does Red Cab keep support messages? | Not decided. Ask the lawyer. | Launch |
 | Does a full relay of messages count as brokerage? | Unknown. A lawyer must confirm it in writing. | Launch |
 | What does a provider cancellation look like for the tourist? | Not designed. See the Payments open questions. | Launch |
 | Does the owner confirm D1 and D2? | Pending. | Launch |
+| Who answers support, in which hours, and at which email address? | The owner names a person and an address. | Launch |
