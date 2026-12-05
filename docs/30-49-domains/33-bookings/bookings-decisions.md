@@ -7,14 +7,15 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: bookings
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-05
 ---
 
 ## TL;DR \{#bookings-decisions-tldr\}
 
 - A tourist asks to cancel with one cancellation request, and the provider company decides the refund.
 - Red Cab support is the only message channel between a tourist and a provider company.
-- This domain has only these two rulings so far, and the rest of the domain is still a draft.
+- A cancellation request closes with the booking status, and a refund after a request names the tourist as initiator.
+- This domain has only these three rulings so far, and the rest of the domain is still a draft.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -98,6 +99,31 @@ The tourist and the provider company never message each other in Red Cab, and Re
 | A shared email box only | It leaves no history on the booking and no flag for a long wait. |
 | An external help desk tool | It adds a vendor and moves booking data to a second place. |
 
+## D3 — A cancellation request closes with the booking status (2026-12-05) \{#cancellation-request-closing\}
+
+An open cancellation request closes when the booking leaves the status `confirmed`.
+
+- A request is open while `bookings_orders.status` is `confirmed`.
+- A request is closed when `bookings_orders.status` is `completed`, `cancelled` or `refunded`.
+- No column holds the closed state, so the booking status is the only record.
+- A full refund after a request sets `bookings_orders.cancellation_initiator` to `tourist`.
+- A full refund with no request sets `bookings_orders.cancellation_initiator` to `provider`.
+- A lost dispute sets no initiator.
+- The request message is a one-way reason, and no reply exists in Red Cab ([Bookings D2 — Red Cab support is the only message channel](#support-channel)).
+
+### Why \{#cancellation-request-closing-why\}
+
+- The booking status already says whether the booking can still cancel, so a second column could disagree with it.
+- The refund follows the request of the tourist, so the record names the tourist.
+- A reply to the message would be a direct channel between the tourist and the provider company.
+
+### Options we did not choose \{#cancellation-request-closing-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| A column for the closed date of the request | It repeats a fact that the booking status holds. |
+| Always `provider` as the initiator | It hides that the tourist asked for the cancellation. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -108,7 +134,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | --- | --- | --- |
 | What are the use cases of a tourist and a provider for a booking? | Only the cancellation request and support are written. | Every other ruling |
 | Does a full refund cancel the booking and release the seat? | Yes. A part refund only records the amount. The release goes through the guarded hold services only. | Build |
-| What happens to an open request when the booking completes? | The request closes. | Build |
 | Does the provider get a decline button for a request? | No. The provider replies through Red Cab support. | Build |
 | Which domain owns the support thread and the support message records? | Bookings, because each thread belongs to a booking. | Build |
 | How long does Red Cab keep support messages? | Not decided. Ask the lawyer. | Launch |
