@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-05
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -17,6 +17,7 @@ last_reviewed: 2026-11-30
 - Red Cab bills the commission to the provider each month, outside the tourist payment.
 - The provider sets the cancellation policy and runs the refunds.
 - A provider company needs Stripe and a card on file before its listings go live.
+- A provider with a Stripe account connects it with Connect OAuth.
 - Red Cab bills completed bookings each month, and an unpaid bill hides the listings after the grace days.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
@@ -28,6 +29,8 @@ Rulings are recorded here once.
 The principal developer approved D1 to D13 on 2026-11-28, and the owner and a lawyer still confirm them in writing.
 
 The principal developer approved D14 and D15 on 2026-11-30.
+
+The principal developer approved D16 on 2026-12-05.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -505,6 +508,58 @@ The tourist payment accepts a `return_url` only when it is on the origin of the 
 | A new list `payment_return_origins` in `config/red_cab.yml` | It is one more setting to keep in step with `web_base_url`, and one origin is enough now. |
 | Any http or https host, the code before this ruling | A tourist could be sent to any site after the payment. |
 
+## D16 — A provider connects an existing Stripe account with Connect OAuth (2026-12-05) \{#existing-account-oauth\}
+
+A provider company that already has a Stripe account connects it to Red Cab with Connect OAuth.
+
+- Connect OAuth is a Stripe sign-in flow.
+  - The Owner signs in to Stripe and clicks Allow.
+  - Stripe then gives Red Cab the account id, which starts with `acct_`.
+- Only an Owner starts the connection ([Payments D10](#provider-setup-gate)).
+- Red Cab connects the same account and creates no second account ([Payments D2](#standard-connected-accounts)).
+- Red Cab stores the account id in `payments_provider_merchant_accounts.provider_ref`.
+- Red Cab does not store the OAuth token.
+  - The platform key and the header `Stripe-Account` give the same access.
+- One `acct_` id belongs to one `Providers::Company`.
+- A company that connected an account with OAuth cannot create a new account.
+  - It fixes the account in its Stripe dashboard, or it connects again.
+- A company with a `verified` account cannot replace it.
+- A removed app turns the account to `disabled`.
+  - Red Cab reads the Stripe event `account.application.deauthorized`.
+
+### Why \{#existing-account-oauth-why\}
+
+- The sandbox test of 2026-12-05 connected a separate account with Connect OAuth.
+  - The account `acct_1Uj9A650HgjlaSDQ` has `type: standard` and takes card payments.
+- The Stripe docs show no v2 flow that links an account that a business already owns.
+- The existing account stays under the control of the Owner, as D2 asks.
+- A direct charge worked on the connected account with no change to the charge call.
+- The Red Cab adapter reads an account with `GET /v1/accounts/{id}`.
+  - That call works on a connected account, so the status rule of the adapter still applies.
+- The v2 call `/v2/core/accounts` fails for such an account with `v1_account_instead_of_v2_account`.
+
+### What changes with it \{#existing-account-oauth-changes\}
+
+- The Owner sees two choices in the onboarding: connect an existing account or create a new account.
+- A first action returns the Stripe authorize address.
+  - The address holds a random `state` that works once and ends after 30 minutes.
+  - The return address is one fixed page of the Red Cab website, so it follows [Payments D15](#payment-return-url).
+- A second action receives the `code` and the `state` from that page.
+  - It exchanges the `code` with the platform key and reads the account state at once.
+- Red Cab registers a Connect endpoint and a platform endpoint, and each one lists its events.
+- The spec [api-369](/docs/60-69-initiatives/61-2026/implementation-specs/pay/api-369-existing-account-and-endpoints/) gives the routes and the files.
+- Stripe refuses an account that another platform controls.
+  - The Owner must then use a new account.
+
+### Options we did not choose \{#existing-account-oauth-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| The provider creates a new account for Red Cab | The provider must run two Stripe accounts, and this breaks D2. |
+| A v2 link flow | The Stripe docs show none, and the sandbox found none. |
+| The provider gives Red Cab an API key | Red Cab would hold a secret of the provider, and this is a high security risk. |
+| A GET route on the API as the return address | A state change must not run on a GET, and the return address must be on the web origin. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -516,7 +571,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does a lawyer confirm in writing that a separate monthly commission bill is allowed? | Yes. The owner reports spoken advice, and the lawyer must confirm it in writing. | Launch |
 | May Red Cab take an application fee from the booking payment? | No. The lawyer has not confirmed it. | Nothing now |
 | Does a lawyer confirm that this model needs no Travel Agency Act registration and no 資金移動業 registration? | Yes. This is the owner understanding, and a lawyer must confirm it. | Launch |
-| Can a provider company connect an existing Stripe account to Red Cab? | Not tested. The new Stripe API may use another way than the old sign-in flow. | D2 build |
 | Can Stripe take the monthly bill from the provider Stripe balance? | Not at launch. A normal invoice with a card on file works, and it is tested. | Bill paid from the balance |
 | What is the commission rate? | The owner sets it. | The monthly bill job |
 | What are the starting values of the unpaid bill settings? | Warn at day 1, 7 and 12, and hide the listings at day 14. Stripe retries for about 14 days, so this fits. The owner decides, and the team changes them in the team portal. | Launch |
@@ -537,3 +591,5 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does Stripe bill the Climate contribution that the hosted page shows, and can the platform turn it off for a provider? | Ask Stripe. | Launch |
 | Who turns on the payouts of a provider? | The provider, in its Stripe dashboard. Payouts are manual and off at first, and funds arrive after about 4 days. | Launch |
 | Does the return address of the Stripe onboarding of a provider company follow [D15](#payment-return-url)? | Yes, the same origin rule. The code does not check it yet. | Build |
+| Who takes the loss of a negative balance on an account that the provider connects with OAuth? | Ask Stripe. The sandbox account shows no `losses` setting. | Launch |
+| Does the live Stripe platform need OAuth switched on in its dashboard? | Yes. The owner decides it, because the owner holds the live account. | Launch |
