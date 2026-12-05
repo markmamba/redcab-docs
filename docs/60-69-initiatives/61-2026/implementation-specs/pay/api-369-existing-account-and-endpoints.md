@@ -4,7 +4,7 @@ sidebar_label: "API · Existing account"
 issue: "https://github.com/markmamba/red-cab-api/issues/369"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: PAY
 related:
@@ -101,7 +101,10 @@ A second sandbox, "Taro Bus Test" (`acct_1Uj9A650HgjlaSDQ`), played the existing
 | v2 read | `/v2/core/accounts` fails with `v1_account_instead_of_v2_account`. |
 | Direct charge | A Checkout Session with `Stripe-Account`, 100 yen and no application fee works. |
 | Account settings | `controller` has only `type: account`. No `losses` and no `requirement_collection`. |
-| Events | Not tested. The platform has no registered endpoint. |
+| Events | A Stripe CLI listener caught no event when the account connected. |
+| Removed app | After `oauth.deauthorize`, `GET /v1/accounts/{id}` raises `Stripe::PermissionError`, HTTP 403, code `account_invalid`. |
+| Deauthorized event | The listener caught `account.application.deauthorized`. `account` and `context` hold the account id, and `api_version` is `2026-11-18.endive`. `data.object` is only the application `ca_...`. |
+| Account link | A v1 account link works for the OAuth account. The v2 account link is not tested. |
 
 - The platform key and the header `Stripe-Account` give full access.
   - So Red Cab does not need the OAuth token.
@@ -117,9 +120,9 @@ A second sandbox, "Taro Bus Test" (`acct_1Uj9A650HgjlaSDQ`), played the existing
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
 | 1 | The flow has two POST routes. The first returns the authorize address. The second receives `code` and `state` from a web page. | A GET route on the API that Stripe calls, then a redirect. | A state change must not run on a GET. The return address is on the web origin. The principal developer chose this on 2026-12-05. |
-| 2 | The server builds the return address. It is `red_cab.web_base_url` plus the constant `Payments::ProviderMerchantAccount::OAUTH_RETURN_PATH`. The authorize request has no `redirect_url`. | The web sends `redirect_url`, and the API checks the origin. | Stripe refuses a return address that the Connect OAuth settings do not list. A fixed address is the only one that works. The principal developer chose this on 2026-12-05. |
+| 2 | The server builds the return address. It is `red_cab.web_base_url` plus the constant `Payments::ProviderMerchantAccount::OAUTH_RETURN_PATH`. The authorize request has no `redirect_url`. The authorization manager builds the address and checks its origin with `OriginCheckService`. | The web sends `redirect_url`, and the API checks the origin. | Stripe refuses a return address that the Connect OAuth settings do not list. A fixed address is the only one that works. The principal developer chose this on 2026-12-05. |
 | 3 | The `state` is a random value. `Payments::ProviderMerchantAccounts::OauthStateStore` keeps it in Redis for 30 minutes, with the company `uuid` and the account `uuid` of the Owner. A read deletes it. | A signed text with no storage. | It follows `Identities::Oauth::StateStore`. A state works once, and no `uuid` is in a URL. The life is 30 minutes, because an Owner can sign up for Stripe inside the flow. The principal developer chose this on 2026-12-05. |
-| 4 | `OauthStateStore` reuses the Redis database key `identities_db`, with the key prefix `payments:merchant_oauth:state:`. | A new key `payments_db` in `config/redis.yml`. | A new key needs a fourth file outside Payments. See the open questions. |
+| 4 | `OauthStateStore` reuses the Redis database key `identities_db`, with the key prefix `payments:merchant_oauth:state:`. | A new key `payments_db` in `config/redis.yml`. | A new key needs a fourth file outside Payments. The principal developer merged the reuse in PR #375. |
 | 5 | The validator runs before any Stripe call. It checks the `state`, the Owner, the company status and the `verified` row. | Check after the exchange. | A refusal before the exchange leaves no access in Stripe. |
 | 6 | The manager takes `identities_account:` and `provider_company:`. The `state` must name both. | Trust the session alone. | Another person must not finish a flow that an Owner started. |
 | 7 | Red Cab stores the account id in `payments_provider_merchant_accounts.provider_ref`, and it does not store the OAuth token. | Store the token. | The platform key with `Stripe-Account` gives the same access. Red Cab holds no extra secret. |
@@ -138,7 +141,7 @@ A second sandbox, "Taro Bus Test" (`acct_1Uj9A650HgjlaSDQ`), played the existing
 | 15 | A row with `status: "verified"` gives `Errors::ConflictError`, as `ProvidersCreateManager` does. | Replace a working account. | A replace of a working account stops tourist payments, and it needs a separate ruling. |
 | 16 | An account id that another company holds gives `Errors::ConflictError`. Red Cab does not deauthorize it. | Deauthorize it. | The grant belongs to the other company too. A deauthorize would break that company. |
 | 17 | After the exchange, a refusal calls `deauthorize_existing_account` only when no `Payments::ProviderMerchantAccount` row holds the account id. | Never undo. Always undo. | Red Cab must not keep access to an account with no row. It must not remove a grant that a row uses. |
-| 18 | A row in `onboarding`, `restricted` or `disabled` takes the new account id. The manager writes the columns in the next table. | Keep the old values. | A reconnect after a removed app must work. |
+| 18 | A row in `onboarding`, `restricted` or `disabled` takes the new account id. The manager writes the columns in the next table. | Keep the old values. | A reconnect after a removed app must work. The manager always clears `disabled_at` and `restricted_at`, because the new connection ends the old removal or restriction. |
 | 19 | The manager sets `provider_payload` to `{ "connection": "oauth" }`. | A new column. | No migration is needed. Nothing else tells an OAuth account from a v2 account. |
 | 20 | `ProvidersCreateManager` raises `Errors::ConflictError` for a row with `provider_payload.connection` equal to `oauth`. The title says "This Stripe account is yours. Fix it in your Stripe dashboard, or connect it again." | Create a fresh v2 account. Let the v2 account link fail. | A fresh account gives the provider two Stripe accounts, which D2 avoids. The v2 account link refuses a v1 account with a false message. |
 | 21 | An old v2 account of a company that connects an existing account stays in Stripe, unused. Its events end `ignored` (decision 24). | Delete it. | Red Cab has no call to delete it, and the account holds nothing. |
@@ -153,7 +156,8 @@ The connect manager writes these columns.
 | `provider_payload` | `{ "connection": "oauth" }`. |
 | `onboarding_started_at` | `Time.current` for a new row. An old row keeps its value. |
 | `status`, `details_submitted`, `charges_enabled`, `payouts_enabled`, `transfers_capability`, `requirements_*` | From `ApplyAccountStateService`. |
-| `verified_at`, `details_submitted_at`, `restricted_at`, `disabled_at` | Set to `nil` when `provider_ref` changes. The service then sets the one that applies. |
+| `disabled_at`, `restricted_at` | Set to `nil` on every connection. The service then sets the one that applies. |
+| `verified_at`, `details_submitted_at` | Set to `nil` when `provider_ref` changes. The service then sets the one that applies. |
 | `last_provider_event_at` | `Time.current`. |
 | `last_synced_at` | The time of the account read. |
 
@@ -161,7 +165,7 @@ The connect manager writes these columns.
 
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
-| 22 | `Payments::Adapters::AccountState` is a plain object. Each value is nilable, and `nil` means "keep the stored value". Its fields are `details_submitted`, `charges_enabled`, `payouts_enabled`, `transfers_capability`, `requirements_disabled_reason`, `requirements_currently_due`, `requirements_past_due` and `status`. | A hash in the `event_data` shape. | `app/domains/AGENTS.md` says a derived fact travels as a plain object. A removal needs to say "keep" for most columns. |
+| 22 | `Payments::Adapters::AccountState` is a plain object. It has the flag `is_removed`. A removal writes only its own columns. For any other state, a `nil` flag keeps the stored flag, and a `nil` requirement value clears the stored value, as the old handler did. Its fields are `details_submitted`, `charges_enabled`, `payouts_enabled`, `transfers_capability`, `requirements_disabled_reason`, `requirements_currently_due`, `requirements_past_due` and `status`. | A hash in the `event_data` shape. | `app/domains/AGENTS.md` says a derived fact travels as a plain object. A removal needs to keep most columns, and a normal event must keep its old rules. |
 | 23 | `ApplyAccountStateService.execute(merchant_account:, account_state:, occurred_at:)` assigns the columns and derives the status. It takes a locked row, opens no transaction and raises no `Errors::*`. `OrderingGuard` stays in the manager. | Copy `derive_status` into the new manager. | One derived fact has one builder. The handler keeps its behavior, and its tests prove it. |
 | 24 | When no row matches the account id, `MerchantAccountUpdatedManager` returns `:ignored` and writes one log line. | Raise. | A raise makes Stripe send the event again for days. The old v2 account of decision 21 and an early event cause this. The next event or the fresh read fixes an early event, as api-356 says. |
 | 25 | On `account.application.deauthorized`, the adapter tries `GET /v1/accounts/{id}`. When Stripe answers `account_invalid`, the adapter makes a `merchant_account_updated` event with `status: "disabled"` and `occurred_at: Time.current`. When the read works, the app is connected again, and the adapter makes a normal account event. | Use the Stripe `created` time. Never read. | `account.updated` events use the time of the read. One clock keeps `OrderingGuard` right, and a reconnect wins over an old removal. |
@@ -173,7 +177,7 @@ The connect manager writes these columns.
 
 | Method | Path | Auth | Request body | Response | Notes |
 | --- | --- | --- | --- | --- | --- |
-| POST | `/providers/payments/merchant_accounts/oauth_authorizations` | Provider Owner session | None | `201` with `oauth_authorization`: `url`, `expires_at` | The company must be approved. The `url` is the Stripe authorize page. |
+| POST | `/providers/payments/merchant_accounts/oauth_authorizations` | Provider Owner session | None | `201` with `oauth_authorization`: `kind`, `url`, `expires_at` | The company must be approved. The `url` is the Stripe authorize page. |
 | POST | `/providers/payments/merchant_accounts/oauth_connections` | Provider Owner session | `code`, `state` | `201` with `merchant_account`: `uuid`, `status`, `charges_enabled`, `details_submitted`, `payouts_enabled` | Refuses a `verified` row and an account of another company. |
 | POST | `/shared/payments/provider_events/stripe` | Stripe signature | The raw Stripe event | `202` with `{ "received": true }` | One new event type on the Connect endpoint. |
 
@@ -190,9 +194,10 @@ The connect manager writes these columns.
 - It uses `client.v1.oauth.authorize_url` of the gem `stripe` 21.1.0.
 - The parameters are `client_id`, `response_type: code`, `scope: read_write`, `redirect_uri` and `state`.
 - The answer is a plain object `Payments::Adapters::OauthAuthorizationHandoff`, next to `CardSetupHandoff`.
-  - It holds the address and the end time of the `state`.
-- `FakeProvider` returns the address of a fake hosted page.
-  - The page sends the browser back to the return address with a fake `code`, as `hosted_onboarding_url` does for onboarding.
+  - It holds `kind`, the address and the end time of the `state`.
+- `FakeProvider` returns the return address with a fake `code` and the `state`.
+  - A developer finishes the flow with no Stripe page.
+  - A code that starts with `fake_existing_` gives the account `acct_` plus the code.
 
 ### The connection
 
@@ -240,7 +245,7 @@ Payments, change:
 
 Payments, new:
 - `app/domains/payments/provider_merchant_accounts/apply_account_state_service.rb`.
-- `app/domains/payments/provider_merchant_accounts/oauth_state_store.rb`.
+- `app/domains/payments/provider_merchant_accounts/oauth_state_store.rb` and `oauth_state.rb`, a plain object for what the state names.
 - `app/domains/payments/provider_merchant_accounts/providers_oauth_authorization_create_{request,validator,manager}.rb`.
 - `app/domains/payments/provider_merchant_accounts/providers_oauth_connection_create_{request,validator,manager}.rb`.
 - `app/domains/payments/adapters/oauth_authorization_handoff.rb`, `existing_account_connection.rb` and `account_state.rb`, three plain objects.
@@ -252,11 +257,15 @@ Payments, new:
 Outside Payments, approved on 2026-12-05:
 - `config/routes/providers_routes.rb` (two routes).
 - `config/credentials.example.yml` (the name `stripe.connect_client_id`).
-- `config/initializers/filter_parameter_logging.rb` (the exact match `/\Acode\z/` and `:state`).
+- `config/initializers/filter_parameter_logging.rb` (the exact matches `/\Acode\z/` and `/\Astate\z/`).
 
 Tests and types:
 - Tests under `test/domains/payments/` and `test/controllers/providers/payments/`.
-- The fixtures `test/fixtures/files/stripe/oauth_token.json` and `account_deauthorized.json`, from the sandbox, with no token.
+- The fixture `test/fixtures/files/stripe/account_deauthorized.json`, a real event from the sandbox.
+  - The tests build the token with a Struct, so there is no `oauth_token.json`.
+- `test/support/payments_oauth_test_helper.rb`, loaded by one line in `test/test_helper.rb`.
+- `test/shared/oauth_parameter_filter_test.rb`.
+- The two RBI path-helper files that the new routes change.
 - The test secrets hold `connect_client_id`, and the tests stub `client.v1.oauth`.
 - The RBI files that `bin/tapioca dsl` writes for any new constant.
 
@@ -397,12 +406,9 @@ These items are proposed, not agreed, and no page may treat them as rules.
 
 | Question | Proposed default | Blocks |
 | --- | --- | --- |
-| Which error does `GET /v1/accounts/{id}` raise after the provider removes the app, and which code does it carry? | `account_invalid`. A sandbox step checks it. | The build of decisions 25 and 26 |
-| Does Stripe send `account.application.deauthorized` to the Connect endpoint with the field `account`? | Yes. A sandbox step checks it. | The build of the tenth event |
-| Do the v1 and v2 account links work for an OAuth account? | No. A sandbox step checks it. Decision 20 does not depend on it. | Nothing now |
+| Does the v2 account link work for an OAuth account? | No. The v1 account link works. Decision 20 does not depend on it. A sandbox step checks the v2 call. | Nothing now |
 | Does `account.updated` reach the Connect endpoint for an OAuth account? | Yes. A sandbox step checks it after the endpoint exists. | The rollout |
 | Which path does the web page use for the return address? | `/provider/payments/stripe/connected`. The web issue confirms it. | The constant `OAUTH_RETURN_PATH` |
-| Does `OauthStateStore` reuse `identities_db`, or does it get a new key in `config/redis.yml`? | Reuse `identities_db` with its own key prefix. A new key needs a fourth file outside Payments. | The build |
 | Which hosted environment comes first, and what is its public HTTPS address? | The first staging environment, when it exists. | The registration |
 | Who takes the loss of a negative balance on an account that the provider connects with OAuth? | Ask Stripe. | Launch |
 | Does the live Stripe platform need OAuth switched on in its dashboard? | Yes. The owner decides it, because the owner holds the live account. | Launch |
@@ -414,3 +420,4 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | --- | --- | --- |
 | 2026-12-05 | Opus agent (senior payments review of the draft) | 18 findings. The principal developer approved all 18, and we applied them. |
 | 2026-12-05 | Mark Henson Bautista | Approved |
+| 2026-12-05 | Opus agent (code review of the branch) | 14 findings. The principal developer approved all 14, and the code applies them. This page records the differences. |
