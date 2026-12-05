@@ -106,9 +106,12 @@ An open cancellation request closes when the booking leaves the status `confirme
 - A request is open while `bookings_orders.status` is `confirmed`.
 - A request is closed when `bookings_orders.status` is `completed`, `cancelled` or `refunded`.
 - No column holds the closed state, so the booking status is the only record.
-- A full refund that happens after a request sets `bookings_orders.cancellation_initiator` to `tourist`.
-- A full refund with no request sets `bookings_orders.cancellation_initiator` to `provider`.
-- A full refund that the provider made before the request also sets `provider`, even when Stripe reports it late.
+- The following three rules apply to a full refund that cancels a `confirmed` booking.
+  - A refund that the provider made after a request sets `bookings_orders.cancellation_initiator` to `tourist`.
+  - A refund with no request sets `bookings_orders.cancellation_initiator` to `provider`.
+  - A refund that the provider made before the request also sets `provider`, even when Stripe reports it late.
+- The time of a refund is when the provider made it in Stripe, not when Stripe sent the event.
+- A full refund of a `completed` booking sets no initiator, because a refund after the service is not a cancellation.
 - A lost dispute sets no initiator.
 - The request message is a one-way reason, and no reply exists in Red Cab.
 - The provider company reads the message on the booking.
