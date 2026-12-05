@@ -104,7 +104,7 @@ Evidence: `app/domains/payments/provider_events/handlers/refund_succeeded_manage
 | 2 | A refund event with the Stripe `status` `succeeded` gives the canonical event `refund_succeeded`. The status `failed` or `canceled`, and the event `refund.failed`, give `refund_failed`. Any other status raises `UnusedEventError`. | Create a `pending` row and wait. | A card refund in yen is final when Stripe says `succeeded`. A refund can also move from `succeeded` to `failed`, so Red Cab must read that change. |
 | 3 | `operation_ref` is the Stripe refund id `re_...` or the dispute id `dp_...`. The event data holds `account_ref`, `capture_ref`, `checkout_session_ref`, `amount_jpy` and `currency`. | Use the charge id as the reference. | The refund id is unique, and the table has a unique index on `(payment_provider, provider_ref)`. A repeated event then finds the same row. |
 | 4 | For each refund and dispute event, the adapter reads the PaymentIntent with the `Stripe-Account` header. It copies `metadata.checkout_session_uuid` into `checkout_session_ref`. A failed Stripe call raises, so Stripe sends the event again. | Read nothing, and fail on every unknown payment. | A Standard account can hold payments that did not come from Red Cab. The metadata tells a payment of Red Cab from any other payment. |
-| 5 | A currency other than yen raises `InvalidEventPayloadError`. A used event with an empty `account` raises the same error. | Convert the amount. | Red Cab sells in yen only. The existing events follow the same rule. |
+| 5 | A refund or dispute with a currency other than yen, or with no PaymentIntent, raises `UnusedEventError`. A used event with an empty `account`, no amount or no id raises `InvalidEventPayloadError`. | Raise an error for a currency other than yen. | Red Cab sells in yen with a PaymentIntent only, so such a payment is not a payment of Red Cab. A Standard account can hold it. An error would make Stripe send the event again for days, and Stripe can disable the endpoint. |
 | 6 | The canonical types `dispute_opened` and `dispute_closed` join `CapabilityValues::CANONICAL_EVENT_TYPES`. `FakeProvider` maps the same events and carries the same event data. | Add the types in the adapters only. | `FakeProvider` rejects a type that is not in the list. |
 
 ### The handler path
@@ -129,8 +129,8 @@ Evidence: `app/domains/payments/provider_events/handlers/refund_succeeded_manage
 | 12 | The new row has `status: "succeeded"`, `provider_ref` set to the Stripe id, `last_provider_event_at` set to the event time, and `bookings_order_id` copied from the charge. | Leave `bookings_order_id` empty. | The bill reads only a row with `bookings_order_id`. |
 | 13 | The `reason` values are constants on `Payments::Refund`: `REASON_PROVIDER_REFUND` (`"provider_refund"`) and `REASON_DISPUTE_LOST` (`"dispute_lost"`). | Write the strings in each caller. | Constants live on the model class, and AGENTS bans a hardcoded value. |
 | 14 | The guard blocks. A refund that would pass the gross amount writes no row, and the event ends `failed`. | Write the row and log a warning. | A guard must block, not warn. The bill returns nothing for a base below zero. |
-| 15 | `RefundFailedManager` sets a row to `failed` when the row exists and the event is newer than the row cursor. With no row, it returns `:ignored`. The booking state does not go back. | Ignore a failed refund. | Spec api-362 expects a drop of a refund total to raise an error in the bill. That error shows a data bug, which is the wanted result. |
-| 16 | `advance_cursor!` in `RefundSucceededManager` moves `last_provider_event_at` forward only, with `OrderingGuard`. | Always write the event time. | An old event must not move the cursor back. |
+| 15 | `RefundFailedManager` sets a row to `failed` when the row exists, the row has a booking, and the event is newer than the row cursor. With no row, or a reversal row with no booking, it returns `:ignored`. The booking state does not go back. | Ignore a failed refund. | Spec api-362 expects a drop of a refund total to raise an error in the bill. That error shows a data bug, which is the wanted result. |
+| 16 | `advance_cursor!` in `RefundSucceededManager` moves `last_provider_event_at` forward only, with `OrderingGuard`. Before it creates a row, the handler looks in the ledger for a `refund_failed` event of the same refund with a later `occurred_at`. It then returns `:ignored`. | Always write the event time. Raise when the row is missing in `RefundFailedManager`. | An old event must not move the cursor back. Stripe can send the failed event first, or the replay can run the success event after it. The ledger gives the order of the events. |
 
 ### The booking
 
@@ -142,7 +142,7 @@ Evidence: `app/domains/payments/provider_events/handlers/refund_succeeded_manage
 | 20 | `Bookings::Orders::TransitionMap` moves `confirmed` to `cancelled` and `completed` to `refunded` into the active map. The two `pending` transitions stay deferred. The test `test/domains/bookings/orders/transition_map_test.rb` changes with it. | Write the status without the map. | One map keeps one place for the allowed moves. |
 | 21 | `ApplyRefundService` frees the seat with `Catalog::Availability::ReleaseHoldService`, reason `booking_cancelled`. It writes no `catalog_asset_holds` row itself. | Update the hold row in Bookings. | AGENTS rule 4 says only the three hold services write that table. |
 | 22 | `CompleteManager` takes its lock inside its transaction, and it reads the status again there. | Leave it. | Today the lock ends at once, because the lock call sits outside the transaction. The auto-complete sweep could then overwrite `cancelled` with `completed`. |
-| 23 | A refund event sets `payments_charges.status` to `refunded` when the refunds add up to `payments_charges.amount_jpy`. A dispute row does not. `mark_charge_refunded!` changes to do this for a row with a booking. | Set it for a lost dispute too. | The column comment says `refunded` means fully returned by the refund flow. |
+| 23 | The new service `Payments::Charges::SyncRefundedStatusService` sets a `succeeded` charge to `refunded` when the provider refunds of its booking add up to `payments_charges.amount_jpy`. A refund that fails sets a `refunded` charge back to `succeeded` when the rest does not add up. A refund row with `reason: "dispute_lost"` never counts. `PaymentFailedManager` treats a `refunded` charge like a `succeeded` one. | Set it for a lost dispute too. Leave the charge `refunded` after a failed refund. | The column comment says `refunded` means fully returned by the refund flow. A lost dispute is not a refund that the provider made. A later payment failure must not change a charge that was paid. |
 | 24 | `PaymentSucceededManager` treats a charge with `status: "refunded"` as already processed. | Leave it. | A repeated `payment_succeeded` event would turn `refunded` back to `succeeded`. |
 | 25 | Every path locks in the same order: the charge, the refund row, the booking, the seat hold. | Lock where needed. | One order prevents a deadlock between two handlers. |
 
@@ -153,7 +153,7 @@ Evidence: `app/domains/payments/provider_events/handlers/refund_succeeded_manage
 | 26 | The column `bookings_orders.is_disputed` is a `boolean`, `null: false`, `default: false`. | A new table `payments_disputes`. | The principal developer chose the flag on 2026-12-05. Red Cab needs only the open state. The lost money becomes a refund row. |
 | 27 | A new service `Bookings::Orders::SetDisputeFlagService` writes the flag. `dispute_opened` sets it to `true`. `dispute_closed` sets it to `false`. | Keep the flag until the team clears it. | Stripe closes the dispute, so the flag follows Stripe. |
 | 28 | An inquiry (`warning_needs_response`) also sends `charge.dispute.created`, so it sets the flag. A sandbox step checks that an inquiry keeps its `dp_` id when it becomes a dispute. | Ignore an inquiry. | An inquiry can become a dispute. One flag works only if the id stays the same. |
-| 29 | Both dispute handlers lock the booking row before they read the ledger and before they write. When `dispute_opened` arrives after a processed `dispute_closed` of the same dispute, it returns `:ignored`. It finds the closed event in `payments_provider_events` by `operation_ref`. | Add a cursor column on `bookings_orders`. | Sidekiq runs jobs at the same time, and Stripe can send events out of order. The lock and the ledger make the result the same in any order. |
+| 29 | Both dispute handlers lock the booking row before they read the ledger and before they write. `dispute_opened` returns `:ignored` when the ledger holds a `dispute_closed` event of the same dispute in any status. | Add a cursor column on `bookings_orders`. Check only for a `processed` closed event. | Sidekiq runs jobs at the same time, and Stripe can send events out of order. `ProcessManager` writes `processed` after the handler commits, so a closed event can be `pending` while it has already cleared the flag. The lock and the ledger make the result the same in any order. |
 | 30 | A known charge with no booking raises, as decision 7e says. | Skip the flag. | The sweep tries again after the booking exists. |
 | 31 | A `dispute_closed` event with the outcome `lost` creates a refund row. `provider_ref` is the dispute id, `reason` is `REASON_DISPUTE_LOST`, and `amount_jpy` is the smaller of the dispute amount and the amount not yet refunded. | Create the full dispute amount. Create a new model. | A larger row breaks decision 14. The row feeds the bill and the booking rule with no new code. The principal developer chose this on 2026-12-05. |
 | 32 | When the amount not yet refunded is 0, the handler writes no row, and it still clears the flag. | Fail the event. | The table allows only an amount above 0. A failed event would leave the flag set forever. |
@@ -165,11 +165,11 @@ Evidence: `app/domains/payments/provider_events/handlers/refund_succeeded_manage
 
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
-| 36 | The adapter gets one new method, `list_refunds(account_ref:)`. `StripeProvider` pages through the Stripe refund list with `limit: 100` and the `Stripe-Account` header. It sets `max_network_retries` for the answer `429`. `FakeProvider` returns a list that a test sets. | Call the Stripe client in the rake task. | AGENTS says provider code stays behind the adapter. A Connect call counts against the platform rate limit. |
+| 36 | The adapter gets one new method, `list_refunds(account_ref:)`. `StripeProvider` pages through the Stripe refund list with `limit: 100` and the `Stripe-Account` header. `FakeProvider` returns a list that a test sets. | Call the Stripe client in the rake task. | AGENTS says provider code stays behind the adapter. A Connect call counts against the platform rate limit. The Stripe client already tries a `429` answer again 2 times, and it has no option for it on one request. |
 | 37 | `Payments::Refunds::ImportManager` imports only a refund with the status `succeeded` and a `payment_intent`. It skips a refund of an unknown charge and counts it. | Import every refund. | A failed refund moved no money. A connected account can hold payments that did not come from Red Cab. |
-| 38 | For each refund, the import locks the charge, looks for the row by `provider_ref`, and then calls `CreateFromEventService` and `ApplyRefundService`. Each refund has its own transaction. It uses the Stripe field `created` as the event time and as `last_provider_event_at`. | One transaction for all. Use `Time.current`. | A live event at the same moment must not raise `RecordNotUnique`. One bad refund must not block the rest. The ordering guard needs the true time. |
-| 39 | The rake task `payments:refunds:import` runs the manager for every `Payments::ProviderMerchantAccount`. `DRY_RUN=1` counts and writes nothing. | Run it as a scheduled job. | The import runs once, and a person watches it. The principal developer chose the import on 2026-12-05. |
-| 40 | The team refund log is `GET /team/payments/refunds`. It lists `payments_refunds` with the filters `status` and `provider_company_id`. | A filter for each column. | One list with a page and two filters is enough now. |
+| 38 | For each refund, the import locks the charge, looks for the row by `provider_ref`, and then calls `CreateFromEventService` and `ApplyRefundService`. Each refund has its own transaction. It uses the Stripe field `created` as the event time and as `last_provider_event_at`. A dry run asks `CreateFromEventService.fits_order?` for the amount guard, so a dry run counts like a real run. | One transaction for all. Use `Time.current`. | A live event at the same moment must not raise `RecordNotUnique`. One bad refund must not block the rest. The ordering guard needs the true time. The one-time import is safe to repeat only if the dry run gives the same counts. |
+| 39 | The rake task `payments:refunds:import` runs the manager for every `Payments::ProviderMerchantAccount` of the configured payment provider. `DRY_RUN=1` counts and writes nothing, and any other value is a real run. An account that fails prints its error, the task goes on with the next account, and the task ends with an error at the end. | Run it as a scheduled job. Stop at the first failed account. | The import runs once, and a person watches it. One revoked account must not stop the other accounts. The principal developer chose the import on 2026-12-05. |
+| 40 | The team refund log is `GET /team/payments/refunds`. It lists `payments_refunds` with the filters `status` and `provider_company_id`. An unknown `provider_company_id` answers `404`. | A filter for each column. An empty list for an unknown company. | One list with a page and two filters is enough now. An empty list would hide a wrong id. |
 | 41 | The open dispute list is `GET /team/bookings/disputed_orders`. A Bookings query lists `bookings_orders` with `is_disputed: true`. | A Payments query on `bookings_orders`. | The table owner writes the query. |
 | 42 | The first migration adds `bookings_orders.is_disputed` and a check that a `refunded` booking has `refunded_at`. A second migration changes the comment of `payments_provider_events.canonical_event_type`. | Skip the check. | `cancelled` already has a matching check. The comment documents the allowed values. |
 | 43 | No new `code:` string is added. | Add a code for a refund failure. | An event failure never reaches the client. The ledger keeps `failure_reason`. |
@@ -205,6 +205,7 @@ Payments, change:
 - `app/domains/payments/provider_events/handlers/refund_succeeded_manager.rb` (create the row, guard the cursor, set the charge).
 - `app/domains/payments/provider_events/handlers/payment_succeeded_manager.rb` (a `refunded` charge counts as processed).
 - `app/domains/payments/refund.rb` (the two reason constants).
+- `app/domains/payments/charge.rb` (the scope `with_capture_ref`).
 - `app/domains/payments/commission_statements/unbilled_orders_query.rb` (merge the Bookings query).
 - `docs/db/payments.dbml` (comment change).
 - `config/routes/team_routes.rb` (two routes).
@@ -217,10 +218,13 @@ Payments, new:
 - `app/domains/payments/provider_events/handlers/refund_failed_manager.rb`.
 - `app/domains/payments/provider_events/handlers/dispute_opened_manager.rb`.
 - `app/domains/payments/provider_events/handlers/dispute_closed_manager.rb`.
-- `app/domains/payments/provider_events/replay_failed_sweep_manager.rb` and `replay_failed_sweep_job.rb`.
+- `app/domains/payments/provider_events/replay_failed_sweep_manager.rb` and `app/jobs/payments/provider_events/replay_failed_sweep_job.rb`.
 - `app/domains/payments/refunds/team_index_request.rb`, `team_index_validator.rb` and `team_index_manager.rb`.
 - `app/domains/payments/serializers/team_refund_base_serializer.rb`.
 - `app/controllers/team/payments/refunds_controller.rb`.
+- `app/domains/payments/charges/sync_refunded_status_service.rb`, which the refund handlers and the import call.
+- `app/domains/payments/refunds/import_summary.rb`, the counts of one import run.
+- `app/domains/payments/provider_events/handlers/refund_event_support.rb`, the steps that the refund and dispute handlers share.
 
 Bookings, change:
 - `app/domains/bookings/orders/transition_map.rb`.
@@ -240,7 +244,7 @@ Catalog: no file changes.
 - `Catalog::Availability::ReleaseHoldService` is called with the reason `booking_cancelled`.
 
 Added after the review of this spec, and outside the first approved list:
-- `app/domains/payments/adapters/capability_values.rb`, `refund.rb`, `handlers/payment_succeeded_manager.rb`, `replay_failed_sweep_*`, `refund_failed_manager.rb` and the scheduler entry, all in Payments.
+- `app/domains/payments/adapters/capability_values.rb`, `refund.rb`, `charge.rb`, `handlers/payment_succeeded_manager.rb`, `replay_failed_sweep_*`, `refund_failed_manager.rb`, `sync_refunded_status_service.rb`, `payment_failed_manager.rb`, `provider_event.rb`, `import_summary.rb`, `refund_event_support.rb` and the scheduler entry, all in Payments.
 - `app/domains/bookings/orders/complete_manager.rb` and `undisputed_query.rb`, in Bookings.
 
 Tests and types:
@@ -395,7 +399,7 @@ Hana pays ¥50,000 for a private charter of Taro, and the booking is `completed`
 - [ ] `dispute_opened` sets `is_disputed`, and an unbilled booking is not in the next bill (US-4).
 - [ ] `dispute_closed` clears `is_disputed`, and the next run bills the booking.
 - [ ] `dispute_opened` after a processed `dispute_closed` of the same dispute changes nothing.
-- [ ] `dispute_opened` and `dispute_closed` at the same moment leave the same flag as one after the other.
+- [ ] `dispute_opened` after a `dispute_closed` event that is still `pending` or `failed` changes nothing.
 - [ ] A lost dispute creates a refund row, and the amount never passes the amount not yet refunded.
 - [ ] A lost dispute with nothing left to refund writes no row, and it clears the flag.
 - [ ] A lost dispute sets `cancellation_initiator` to `nil` and never sets the charge to `refunded`.
@@ -404,9 +408,17 @@ Hana pays ¥50,000 for a private charter of Taro, and the booking is `completed`
 - [ ] `payments:refunds:import` creates the missing rows and applies the booking rule (US-6).
 - [ ] The import skips a refund that is not `succeeded` and a refund with no `payment_intent`.
 - [ ] A second run of the import creates nothing.
-- [ ] The import and a live event for the same refund at the same moment create one row.
-- [ ] `DRY_RUN=1` writes nothing.
+- [ ] The import counts a refund that a live event recorded as existing.
+  - It creates no second row.
+- [ ] `DRY_RUN=1` writes nothing, and its counts equal the counts of the real run.
+- [ ] One refused account does not stop the import of the other accounts, and the task ends with an error.
 - [ ] The import counts a refund of an unknown charge and skips it.
+- [ ] A refund or dispute with no PaymentIntent, or not in yen, ends as an unused event.
+  - Stripe gets `202`.
+- [ ] A refund event that is older than a failed event of the same refund creates no row.
+- [ ] A failed refund sets a `refunded` charge back to `succeeded` when the other refunds do not add up.
+- [ ] A later `payment_failed` event does not change a `refunded` charge.
+- [ ] A failed refund event or a repeated event from another connected account is refused.
 - [ ] `GET /team/payments/refunds` and `GET /team/bookings/disputed_orders` answer for a team session and `401` without one (US-5).
 - [ ] No response holds a raw `id`, `provider_ref` or `provider_payload`.
 - [ ] No code changes a price, a commission or a cancellation snapshot.
@@ -438,9 +450,12 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | Does the Payments open question say "like a full refund" or "like a refund of the lost amount"? | The lost amount, capped at the amount not yet refunded. The principal developer changes the text. | Build |
 | What does the provider cancellation look like for the tourist? | Not designed. See the [Payments open questions](/docs/30-49-domains/payments/payments-decisions/#open-forks). | Launch |
 | Does the team need an alert for a new dispute? | A later issue adds it. The team sees the list now. | Nothing now |
+| What happens to a dispute that opened or was lost before this release? | The code does not import disputes. Before the scheduler entry is turned on, the team lists the disputes in Stripe and fixes each booking by hand. | Turning on the scheduler entry |
+| Does the adapter test prove that `stripe_account` is sent on every page of the refund list? | No. The test uses a fake client that joins the pages. The Stripe client sends the same options on each page. A sandbox account with 2 refunds and `limit: 1` can check it. | Nothing now |
 
 ## Review record
 
 | Date | Reviewer | Outcome |
 | --- | --- | --- |
 | 2026-12-05 | Opus agent (senior payments review of the draft) | 16 findings. The principal developer approved all 16, and we applied them. |
+| 2026-12-05 | Opus agent (code review of the branch) | 1 blocker, 5 important and 10 minor findings. The principal developer approved all except the disputes from before the release. This page lists that one as an open question. |
