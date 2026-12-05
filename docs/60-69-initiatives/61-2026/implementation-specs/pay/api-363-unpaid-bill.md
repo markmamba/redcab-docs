@@ -4,7 +4,7 @@ sidebar_label: "API · Unpaid bill"
 issue: "https://github.com/markmamba/red-cab-api/issues/363"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: PAY
 related:
@@ -108,6 +108,10 @@ The pay call `POST /v1/invoices/{id}/pay` was checked on 2026-12-05 with the API
 | S6 | A pay call on a paid invoice | `Stripe::InvalidRequestError`, status 400, no code, message "Invoice is already paid". |
 | S7 | Two pay calls at the same moment | One call succeeds, and the other gets the error of S6. The invoice has one payment. |
 
+Two parts of the retry have no sandbox proof.
+- The adapter method `retry_invoice_payment` ran only against a fake Stripe client in the tests.
+- The case "the idempotency key is still in use" of decision 35 was not reproduced.
+
 ## Design decisions
 
 ### The statement and the setting
@@ -117,7 +121,7 @@ The pay call `POST /v1/invoices/{id}/pay` was checked on 2026-12-05 with the API
 | 1 | `payments_unpaid_bill_settings` is an append-only history, like `payments_commission_rate_settings`. A row holds `warning_days` (an integer array), `hide_after_days`, `effective_from` and the creator `identities_admin_id`. | One row that the team edits. | The history shows what applied at each time. The pattern exists. |
 | 2 | With no row, the model constants apply: warnings on day 1, 7 and 12, and a hide on day 14. | A seed row. | A row needs an admin, and no admin exists at migration time. The constants live on the model, as AGENTS asks. |
 | 3 | `Payments::UnpaidBillSettings::FetchService.execute(at:)` returns `Payments::UnpaidBillSettings::GraceDays`. It holds `warning_days`, `hide_after_days` and `setting`. `setting` is the newest row with `effective_from <= at`, with its admin loaded, or nil. With nil, the days are the constants. | Read the row in each caller. A folder `unpaid_bill_reads/`. | One derived fact has one builder. A plain object lives in the folder of its model. |
-| 4 | The validator of a new setting needs `hide_after_days` from 2 to 60. It needs 1 to 10 warning days, each an integer from 1 up to `hide_after_days - 1`, with no duplicate. It needs an active admin. | A free list. An empty list. | A warning after the hide has no use. [Payments D13](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-and-overrides) says Red Cab warns the Owner, so one warning day is the least. |
+| 4 | The validator of a new setting needs `hide_after_days` from 2 to 60. It needs 1 to 10 warning days, each an integer from 1 up to `hide_after_days - 1`, with no duplicate. It needs an active admin. It refuses an `effective_from` that is more than 5 minutes in the past, with the constant `Payments::UnpaidBillSetting::EFFECTIVE_FROM_PAST_ALLOWANCE`. A late failure event reads the setting of the time of the charge, so an old start would change days after the fact. | A free list. An empty list. | A warning after the hide has no use. [Payments D13](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-and-overrides) says Red Cab warns the Owner, so one warning day is the least. |
 | 5 | At its first failed charge, a statement copies the days into `grace_warning_days` and `grace_hide_after_days`. It sets `first_payment_failed_at` and `grace_ends_at`. | Read the live setting each time. | A change of the setting must not move a running case ([Payments D17](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-grace-rules)). |
 | 6 | `StartGraceService.execute(commission_statement:, failed_at:)` reads the days with `FetchService.execute(at: failed_at)` and assigns those four columns. It assigns nothing when `first_payment_failed_at` is set. It opens no transaction and does not save. The failed handler calls it under its row lock and saves. | Put the code in the handler. | A later failed charge of the same statement does not move the grace. One builder has one test. |
 | 7 | `failed_at` is `provider_event.occurred_at`. `BillingInvoicePaymentFailedManager` is the only writer of `status: "failed"`, and a `paid` statement ignores a later failure. | `Time.current`. | The grace starts at the charge and not at the time Red Cab reads the event. |
@@ -143,7 +147,7 @@ The pay call `POST /v1/invoices/{id}/pay` was checked on 2026-12-05 with the API
 
 | # | Decision | Alternatives considered | Rationale |
 | --- | --- | --- | --- |
-| 20 | The hourly job `SendUnpaidWarningsJob` loops over failed statements and calls `WarnUnpaidManager` for each. A failure of one statement goes to Sentry and does not stop the loop. | One query that warns all. | It follows `BuildMonthlyJob`. |
+| 20 | The hourly job `SendUnpaidWarningsJob` loops over failed statements with a `grace_ends_at` after now, and calls `WarnUnpaidManager` for each. A failure of one statement goes to Sentry and does not stop the loop. | One query that warns all. | It follows `BuildMonthlyJob`. |
 | 21 | The elapsed days are the whole 24-hour periods since `first_payment_failed_at`. The due day is the largest copied warning day that is not above the elapsed days and is above `last_warning_day`. A missed run sends only the newest warning. | Send each missed warning. | A provider needs the newest state, and not three emails at once. |
 | 22 | The manager sends no warning after the grace end. | Warn at any time. | The listings are hidden already. |
 | 23 | The manager locks the statement, sets `last_warning_day`, and publishes `Payments::Events::UnpaidBillWarned` after the commit. The payload holds the statement, the warning day and the grace end. | Publish inside the transaction. | A domain event follows the commit ([AGENTS, domain events](https://github.com/markmamba/red-cab-api/blob/main/app/domains/AGENTS.md)). The principal developer chose a domain event on 2026-12-05. |
@@ -156,22 +160,22 @@ The pay call `POST /v1/invoices/{id}/pay` was checked on 2026-12-05 with the API
 | --- | --- | --- | --- |
 | 26 | Three routes under a statement: `grace_extensions`, `charge_retries` and `visibility_windows`. Each is a `POST` with `create`. | One route with a `kind`. Custom actions. | AGENTS forbids custom actions and verb paths. One route for each override keeps one request, one validator and one manager each. |
 | 27 | Each override needs a `reason` of 1 to 500 characters, and an active admin. | Optional reason. | Each override records the admin, a reason and the time ([Payments D13](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-and-overrides)). |
-| 28 | Each override needs `status: "failed"` in its validator. A paid, draft, open or carried statement gives a validation error. | Allow any state. | An override on a paid statement has no meaning. |
+| 28 | Each override needs `status: "failed"` in its validator. A paid, draft, open or carried statement gives a validation error. A retry also needs a statement of the configured payment provider, because only the provider that made the invoice can charge it. | Allow any state. | An override on a paid statement has no meaning. |
 | 29 | "Extend the grace" takes `extra_days` from 1 to 30. The new `grace_ends_at` is the later of the old value and `Time.current`, plus `extra_days` times 24 hours. The event keeps the old and the new value. | A fixed number. A date from the admin. | An expired grace gets whole days from now, and a running grace gets days on top. The audit shows the change. |
 | 30 | "Show listings again" sets `listings_shown_until` to `Time.current` plus 7 days. The constant is `Payments::CommissionStatementEvent::SHOW_LISTINGS_AGAIN_DAYS`. It ends when the statement is paid, because the query reads `failed` only. | A team setting. | The principal developer approved D17 with a fixed window on 2026-12-05. |
 | 31 | The extension and "show listings again" managers lock the statement row, check `status: "failed"` again and then write. | No lock. | A paid event can arrive at the same moment. |
 | 32 | "Retry the charge" calls the adapter method `retry_invoice_payment`. It never sets `paid`. The Stripe event `invoice.paid` sets `paid` through the handler of api-362. | Set `paid` when Stripe answers `paid`. | The team cannot mark a statement paid ([Payments D13](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-and-overrides)). |
 | 33 | `retry_invoice_payment` first reads the invoice. A `paid` invoice gives `already_paid` with no pay call. Otherwise it calls `client.v1.invoices.pay`. | Call pay at once. | The read avoids an error that is not a failure. |
 | 34 | The method returns `Payments::Adapters::InvoicePayAttempt` with `result` in `charged`, `declined`, `needs_confirmation`, `already_paid` or `unknown`. It rescues `Stripe::CardError` of the pay call itself. The code `invoice_payment_intent_requires_action` gives `needs_confirmation`, and every other code gives `declined`. | Let `with_provider_errors` map the error. Raise on a decline. One value for both. | The wrapper maps a card error to the reason `connection`. After `needs_confirmation` a new retry does not help, because the Owner must confirm on the Stripe invoice page. |
-| 35 | A pay call with the reason `connection` gives `unknown`, and the retry records it. After a `Stripe::InvalidRequestError` of the pay call, the method reads the invoice again, and a `paid` invoice gives `already_paid`. Every other error raises, and so does a failed first read. The manager then raises `Errors::UnprocessableContentError` and writes no event. | An error with no record for a timeout. A match on the error message. | After a timeout the card may be charged, so the record must exist. The sandbox error for a paid invoice has no code. |
+| 35 | A pay call with the reason `connection` or `payment_preparing` gives `unknown`, and the retry records it. The reason `payment_preparing` means that the idempotency key is still in use, because the Stripe library repeats a slow call with the same key. After a `Stripe::InvalidRequestError` of the pay call, the method reads the invoice again, and a `paid` invoice gives `already_paid`. Every other error raises, and so does a failed first read. The manager then raises `Errors::UnprocessableContentError` and writes no event. A refused Stripe key also goes to Sentry, because it is a fault of Red Cab. | An error with no record for a timeout. A match on the error message. | After a timeout the card may be charged, so the record must exist. The sandbox error for a paid invoice has no code. |
 | 36 | The retry manager runs its validator before the Stripe call. Under the lock it always inserts the event, whatever the status is then. | Check `failed` again under the lock. | `invoice.paid` can arrive between the call and the lock. A call that charged a card must keep its record. |
 | 37 | The retry manager makes the event `uuid` before the call. The idempotency key is `commission_statement:{statement_uuid}:retry:{event_uuid}`. | No key. One key for each statement. | A fixed key would replay a cached decline for 24 hours after the provider changes its card. |
 | 38 | The retry manager calls Stripe before its transaction. The transaction locks the statement and inserts the event. | Call Stripe inside the lock. | A network call must not run under a lock. |
 | 39 | A second override of the same kind is allowed. Each one adds a row. | One row for each kind. | The record is a history. |
-| 40 | `Payments::CommissionStatementEvent` has `attr_readonly` on every column, and no code updates or deletes it. | A database trigger. | The pattern of the project is `attr_readonly` and no update path. |
+| 40 | `Payments::CommissionStatementEvent` has `attr_readonly` on every column, and `readonly?` is true for a saved record. So no code can save it again or destroy it. | A database trigger. | The pattern of the project is `attr_readonly` and no update path. |
 | 41 | No roles for overrides. Any active team admin can use one. | A role column. | [Payments D17](/docs/30-49-domains/payments/payments-decisions/#unpaid-bill-grace-rules). |
 | 42 | The routes add no new `code:` string. | One code for each failure. | A failure of an override never needs its own action in the client. |
-| 43 | `Payments::Serializers::TeamCommissionStatementDetailSerializer` adds `first_payment_failed_at`, `grace_ends_at`, `last_warning_day`, `listings_shown_until` and `events`. `events` uses `TeamCommissionStatementEventEmbeddedSerializer`. `TeamShowManager` loads `events: :created_by_admin`. | No read of the events. | The team must see the audit that it makes. A serializer never queries. |
+| 43 | `Payments::Serializers::TeamCommissionStatementDetailSerializer` adds `first_payment_failed_at`, `grace_ends_at`, `last_warning_day`, `listings_shown_until` and `events`. `events` uses `TeamCommissionStatementEventEmbeddedSerializer`, which holds the same fields as the answer of an override. `TeamShowManager` loads `events: :created_by_admin`. | No read of the events. | The team must see the audit that it makes. A serializer never queries. |
 | 44 | Each override manager returns the event with its admin and its statement loaded. | Load in the serializer. | The answer holds the statement `uuid` and the admin, and a serializer never queries. |
 | 45 | `GET .../unpaid_bill_settings/current` always gives `200`. The field `source` is `default` or `setting`. | `404` with no row, like the rate setting. | The team must see the days that apply. |
 
@@ -187,6 +191,8 @@ The pay call `POST /v1/invoices/{id}/pay` was checked on 2026-12-05 with the API
 
 - An unknown statement `uuid` gives `404`.
 - A statement that is not `failed` gives `422`.
+- A retry on a statement of a payment provider that is not the configured one gives `422`.
+- A new setting that starts more than 5 minutes in the past gives `422`.
 - A retry that Stripe refuses, for an invoice that is not paid, gives `422` and writes no event.
 - A request with no team session gives `401`.
 - The request of a new setting permits the array `warning_days: []`.
@@ -320,9 +326,10 @@ Outside Payments (needs the approval of the principal developer):
 
 Tests and types:
 - Tests under `test/domains/payments/`, `test/controllers/team/payments/` and `test/jobs/`.
+- `test/shared/unpaid_bill_migration_test.rb`, for the CHECKs and the backfill.
 - `test/shared/create_payments_commission_statements_migration_test.rb` and `test/jobs/payments/commission_statements/build_monthly_job_test.rb` write a `failed` row with no grace.
   - They must set the grace columns.
-- `test/support/payments_commission_statement_test_helper.rb` may get a helper for a failed statement.
+- `test/support/payments_commission_statement_test_helper.rb` gets the method `create_failed_statement!`.
 - The RBI files that `bin/tapioca dsl` writes for each new model and job.
 - The RBI path helper files that the new routes change.
 
@@ -374,8 +381,12 @@ The hide rule is live as soon as the migrations and the code run, with the job o
 3. Run the migrations.
    - The backfill gives each failed statement a grace end.
    - A statement with a grace end in the past hides its listings at once.
-4. Ask the owner for the starting values, and create the first setting in the team portal if they differ.
-5. Turn on the entry only after issue #365 adds the email handler.
+4. Check for `Payments::ProviderEvent` rows with `status: "failed"` and `canonical_event_type: "billing_invoice_payment_failed"`.
+   - The old code writes no grace, so the database refuses its `failed` statement during the deploy.
+   - Stripe does not send the event again, and no sweep replays this type.
+   - Replay each row in a Rails console with `Payments::ProviderEvents::ReplayFailedManager.execute(provider_event:)`.
+5. Ask the owner for the starting values, and create the first setting in the team portal if they differ.
+6. Turn on the entry only after issue #365 adds the email handler.
    - A warning that runs before it is lost.
 
 ## Out of scope
@@ -392,22 +403,22 @@ The hide rule is live as soon as the migrations and the code run, with the job o
 
 ### API
 
-- [ ] Run `bundle exec srb tc` on `main` and confirm the count of 18 before coding.
+- [x] Run `bundle exec srb tc` on `main` and confirm the count of 18 before coding.
 - [x] Answer the sandbox questions S1 to S7.
-- [ ] Write the DBML, the five migrations and the migration tests.
-- [ ] Add `Payments::UnpaidBillSetting`, `FetchService`, `GraceDays` and the two team routes.
-- [ ] Add `StartGraceService`, and call it from the failed handler.
-- [ ] Add the six columns to the statement model and the `events` association.
-- [ ] Add `Payments::CommissionStatementEvent` with `attr_readonly`.
-- [ ] Add `OverdueCompaniesQuery`, `Catalog::Listing.without_overdue_bill` and the hidden reason code.
-- [ ] Add the two fields to the provider bill answers.
-- [ ] Add `WarnUnpaidManager`, the job, the event class and the scheduler entry with `enabled: false`.
-- [ ] Add `retry_invoice_payment` to `Adapter`, `StripeProvider` and `FakeProvider`.
-- [ ] Add the three override routes with their requests, validators, managers, serializers and controllers.
-- [ ] Add the new fields and events to the team statement detail.
-- [ ] Fix the two existing tests that write a `failed` row with no grace.
-- [ ] Run `bin/tapioca dsl` for each new model and job.
-- [ ] Add the tests.
+- [x] Write the DBML, the five migrations and the migration tests.
+- [x] Add `Payments::UnpaidBillSetting`, `FetchService`, `GraceDays` and the two team routes.
+- [x] Add `StartGraceService`, and call it from the failed handler.
+- [x] Add the six columns to the statement model and the `events` association.
+- [x] Add `Payments::CommissionStatementEvent` with `attr_readonly`.
+- [x] Add `OverdueCompaniesQuery`, `Catalog::Listing.without_overdue_bill` and the hidden reason code.
+- [x] Add the two fields to the provider bill answers.
+- [x] Add `WarnUnpaidManager`, the job, the event class and the scheduler entry with `enabled: false`.
+- [x] Add `retry_invoice_payment` to `Adapter`, `StripeProvider` and `FakeProvider`.
+- [x] Add the three override routes with their requests, validators, managers, serializers and controllers.
+- [x] Add the new fields and events to the team statement detail.
+- [x] Fix the two existing tests that write a `failed` row with no grace.
+- [x] Run `bin/tapioca dsl` for each new model and job.
+- [x] Add the tests.
   - Include a setting change in the middle of a case.
   - Include a second override and an override on a paid statement.
   - Include a failure event that arrives after its grace end.
@@ -420,7 +431,7 @@ The hide rule is live as soon as the migrations and the code run, with the job o
   - Remove the open question on the hidden reason codes, and name the three codes in Catalog D27.
 - [x] Change the api-362 open question on an invoice paid outside Stripe.
   - No override sets `paid` (decision 19).
-- [ ] Set this spec to `status: implemented` after the merge.
+- [x] Set this spec to `status: implemented` after the merge.
 
 ## Acceptance criteria
 
@@ -464,6 +475,8 @@ The hide rule is live as soon as the migrations and the code run, with the job o
 - [ ] The current setting route gives `200` with `source: "default"` when no row exists.
 - [ ] A new setting with no warning day gives `422`.
 - [ ] A new setting with a warning day at or after `hide_after_days` gives `422`.
+- [ ] A new setting that starts more than 5 minutes in the past gives `422`.
+- [ ] A retry on a statement of another payment provider gives `422` and writes no event.
 - [ ] The query count of `discoverable` does not grow with the number of listings.
 - [ ] Tests make no network call.
 
@@ -491,6 +504,7 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | What must the team do when a bill is paid outside Stripe, or by a customer balance? | Nobody marks a Red Cab invoice paid in the Stripe dashboard. If it happens, the team uses "show listings again" every 7 days. | Launch |
 | Does the web show a message for the hidden reason `unpaid_bill_overdue`? | Yes. A web issue adds it. | Nothing now |
 | Does a warning that the job loses after its commit need a retry? | No. Issue #365 may add one. | Nothing now |
+| Does a provider get a new warning after a long grace extension? | No. The job sends only a warning day above the last one that it announced. Issue #365 may change this. | Nothing now |
 | Does a statement in `open` that Stripe never charges hide a listing? | No. Api-362 lists this as a known limit. | Nothing now |
 
 ## Review record
@@ -499,3 +513,4 @@ These items are proposed, not agreed, and no page may treat them as rules.
 | --- | --- | --- |
 | 2026-12-05 | Opus agent (spec review) | Not ready. The principal developer approved all 18 findings, and we applied them. |
 | 2026-12-05 | Mark Henson Bautista | Approved |
+| 2026-12-05 | Opus agent (code review of the branch) | 12 findings. The principal developer approved fixes in the code for 9, and 2 notes for this page. One was not applied. This page records the differences. |
