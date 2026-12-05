@@ -19,7 +19,7 @@ related:
 - Adds the columns `bookings_orders.cancellation_requested_at` and `bookings_orders.cancellation_request_message`.
 - Shows both columns in the tourist and provider booking reads.
 - Publishes the event `Bookings::Events::CancellationRequested` after the commit.
-- Sets `bookings_orders.cancellation_initiator` to `tourist` when a refund follows a request.
+- Sets `bookings_orders.cancellation_initiator` to `tourist` when a refund that cancels the booking follows a request.
 - Replaces the old fee text in the comments of the cancellation columns.
 - Does NOT ship the refund, because the provider refunds in its own Stripe dashboard.
 - Does NOT ship any email, any web page or any team route.
@@ -84,7 +84,7 @@ Evidence: `db/schema.rb` (table `bookings_orders`), `docs/db/bookings.dbml`, `co
 | 8 | The event carries the booking and the request time. It carries no message text. | The event carries the message. | The handler reads the message from the booking, so the event holds no text of the tourist. |
 | 9 | The request strips the message, and a blank message becomes `nil`. | Keep the text as sent. | A blank message and no message mean the same, and the column has one empty value. |
 | 10 | The serializers add only the two columns. The web reads `status` to know that a request is closed. | A derived word `cancellation_request_state`. | The API does not repeat a fact that `status` holds. |
-| 11 | A full refund sets `cancellation_initiator` to `tourist` when `cancellation_requested_at` is set and is not later than the refund time. Otherwise it sets `provider`. `Bookings::Orders::ApplyRefundService` holds the rule once. | Always `provider`. The rule in each Payments caller. Set `tourist` for any request. | Stripe can report a refund late, so a request can be newer than a refund that the provider made first. One home stops two copies from drifting apart. |
+| 11 | A full refund that cancels a `confirmed` booking sets `cancellation_initiator` to `tourist` when `cancellation_requested_at` is set and is not later than the time the provider made the refund. Otherwise it sets `provider`. A refund of a `completed` booking sets none. `Bookings::Orders::ApplyRefundService` holds the rule once. | Always `provider`. The rule in each Payments caller. Set `tourist` for any request. | Stripe can report a refund late, so a request can be newer than a refund that the provider made first. For the same reason, the rule reads the creation time of the refund, not the event time. One home stops two copies from drifting apart. |
 | 12 | A booking with `service_starts_at: null` cannot take a request. | Allow the request. | A guard blocks when it cannot decide. The check constraint `bookings_orders_hold_columns_together` keeps the column filled, so this rule is a guard only. |
 | 13 | The create action returns the booking through `Bookings::Orders::TouristsShowManager`. | Return the order with no review state. | The tourist booking detail serializer needs `review_eligibility`, and the show manager builds it. |
 | 14 | The message is a one-way reason. The provider reads it on the booking, and no reply exists in Red Cab. The provider answers through support. | A reply thread on the request. Screening the message through support. | [Bookings D3 — A cancellation request closes with the booking status](/docs/30-49-domains/bookings/bookings-decisions/#cancellation-request-closing) states this exception to [Bookings D2 — Red Cab support is the only message channel](/docs/30-49-domains/bookings/bookings-decisions/#support-channel). |
@@ -125,6 +125,11 @@ The request carries no price and no refund amount.
 - `app/domains/payments/provider_events/handlers/refund_succeeded_manager.rb`
 - `app/domains/payments/provider_events/handlers/dispute_closed_manager.rb`
 - `app/domains/payments/refunds/import_manager.rb`
+- `app/domains/payments/adapters/stripe_provider.rb`
+- `app/domains/payments/adapters/fake_provider.rb`
+- `test/domains/payments/adapters/stripe_provider_refund_test.rb`
+- `test/domains/payments/refunds/import_manager_test.rb`
+- `test/integration/shared/payments/stripe_refund_event_flow_test.rb`
 - `test/domains/bookings/orders/cancellation_requests/`
 - `test/domains/payments/provider_events/handlers/provider_refund_events_test.rb`
 - `test/domains/bookings/orders/complete_manager_refund_race_test.rb`
@@ -154,12 +159,13 @@ add_check_constraint(
 
 ### Validator rules
 
-`Bookings::Orders::CancellationRequests::TouristsCreateValidator` holds these three rules.
+`Bookings::Orders::CancellationRequests::TouristsCreateValidator` holds these four rules.
 
 | Rule | Message |
 | --- | --- |
 | The message has at most 500 characters. | `Please write a message of 500 characters or less.` |
 | `status` is `confirmed`. | `You can only ask to cancel a booking that is confirmed. This booking is not confirmed, so please contact support.` |
+| `service_starts_at` is set. | `You cannot ask to cancel this booking here, because it has no service time. Please contact support.` |
 | `service_starts_at` is in the future. | `The service has already started. Please contact support.` |
 
 The manager raises `ConflictError` for a second request, and the validator reads the same locked row.
@@ -174,18 +180,24 @@ The manager raises `ConflictError` for a second request, and the validator reads
 6. After the commit, publish `Bookings::Events::CancellationRequested`.
 7. Return the booking from `Bookings::Orders::TouristsShowManager`.
 
-Message of the conflict: `You already sent a cancellation request for this booking. The provider will answer through Red Cab support.`
+Message of the conflict: `You already sent a cancellation request for this booking. Please wait for the provider to decide. If you need help, contact support.`
 
 ### Refund callers
 
 `Bookings::Orders::ApplyRefundService` holds the initiator rule once.
 
-- The keyword `cancellation_initiator` becomes `is_provider_refund`, a boolean.
-- With `is_provider_refund: true`, the service writes `tourist` when `cancellation_requested_at` is set and is not later than `occurred_at`.
-- With `is_provider_refund: true` and no earlier request, the service writes `provider`.
-- With `is_provider_refund: false`, the service writes `nil`.
-- `Payments::ProviderEvents::Handlers::RefundSucceededManager` and `Payments::Refunds::ImportManager` pass `true`.
-- `Payments::ProviderEvents::Handlers::DisputeClosedManager` passes `false`, because a lost dispute has no initiator.
+- The keyword `cancellation_initiator` becomes `provider_refund_made_at`, the time when the provider made the refund in Stripe, or `nil`.
+- When the refund cancels a `confirmed` booking, the service writes one of these values.
+  - `tourist` when `cancellation_requested_at` is set and is not later than `provider_refund_made_at`.
+  - `provider` when no earlier request exists.
+  - `nil` when `provider_refund_made_at` is `nil`.
+- A refund of a `completed` booking writes no initiator.
+- The Stripe adapter puts the creation time of the refund into `event_data['refund_created_at']`.
+- `Payments::ProviderEvents::Handlers::RefundSucceededManager` passes that time.
+  - An event that was stored before this change has no such key, so the manager passes the event time.
+- `Payments::Refunds::ImportManager` passes the creation time of the refund.
+  - It imports the oldest refund first, so the refund that makes the total full gives `cancelled_at`.
+- `Payments::ProviderEvents::Handlers::DisputeClosedManager` passes `nil`, because a lost dispute has no initiator.
 - The caller has already locked the booking, so the service reads a stable row.
 
 ## Data / domain touchpoints
@@ -234,7 +246,8 @@ Message of the conflict: `You already sent a cancellation request for this booki
 - [ ] The tourist and provider booking reads show the two columns.
 - [ ] The event is published once, after the commit.
 - [ ] A full refund after a request writes `cancellation_initiator: "tourist"`.
-- [ ] A full refund that happened before the request writes `cancellation_initiator: "provider"`.
+- [ ] A full refund that happened before the request writes `cancellation_initiator: "provider"`, also when its event comes late.
+- [ ] A full refund of a `completed` booking writes no initiator.
 - [ ] No price or refund amount comes from the client.
 
 ## Verification
