@@ -2,18 +2,19 @@
 title: Bookings domain
 sidebar_label: Bookings domain
 sidebar_position: 1
-description: Start here. Bookings has two rulings so far, the cancellation request and the support channel. The rest of the domain is still a draft.
+description: Start here. Bookings has rulings for the cancellation request and for Red Cab support. The rest of the domain is still a draft.
 doc_type: domain-overview
 normative: true
 status: current
 context: bookings
-last_reviewed: 2026-11-28
+last_reviewed: 2026-12-05
 ---
 
 ## TL;DR \{#bookings-overview\}
 
 - A tourist asks to cancel with one cancellation request, and the provider company decides the refund.
 - Red Cab support is the only message channel between a tourist and a provider company.
+- Bookings keeps one support thread for each booking.
 - The rest of this domain is still a draft, and the first questions below list what is open.
 - No old requirement, invariant, ADR or spec is a source for this domain.
 - Every ruling goes on [Bookings decisions](./bookings-decisions.md#bookings-decisions-tldr), once.
@@ -31,9 +32,9 @@ It lists the words, the rule index and the first questions with their answers.
 | Neighbor domains | [Catalog domain](../31-catalog/index.md), [IAM domain](../32-iam/index.md), [Payments domain](../34-payments/index.md) |
 | Column truth | Not yet linked. The DBML file for this domain gets linked when its model pages exist. |
 
-Status: current for D1 and D2 only.
+Status: current for D1 to D4 only.
 
-The principal developer approved D1 and D2 on 2026-11-28.
+The principal developer approved D1 and D2 on 2026-11-28, and D3 and D4 on 2026-12-05.
 
 The owner and a lawyer must still confirm them in writing, and [Open questions](./bookings-decisions.md#open-forks) lists each item.
 
@@ -58,6 +59,8 @@ Each question has its answer in a ruling, or it is still open.
 | Booking | A paid reservation. It is the model `Bookings::Order`. |
 | Cancellation request | A message from the tourist to the provider company. It asks for a cancellation and a refund. |
 | Support | The Red Cab team that relays messages between a tourist and a provider company. |
+| Support thread | The record that holds the state of the support talk about one booking. |
+| Support message | One text with its writer and its reader, on a support thread. |
 | Relay | Support copies a message from one side to the other. |
 
 ## Rule index \{#rule-index\}
@@ -68,3 +71,5 @@ Each rule has one section in [Bookings decisions](./bookings-decisions.md#bookin
 | --- | --- |
 | A tourist asks to cancel with a cancellation request | [cancellation-request](./bookings-decisions.md#cancellation-request) |
 | Red Cab support is the only message channel | [support-channel](./bookings-decisions.md#support-channel) |
+| A cancellation request closes with the booking status | [cancellation-request-closing](./bookings-decisions.md#cancellation-request-closing) |
+| Bookings keeps one support thread for each booking | [support-thread](./bookings-decisions.md#support-thread) |
