@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: bookings
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-06
 ---
 
 ## TL;DR \{#bookings-decisions-tldr\}
@@ -16,7 +16,8 @@ last_reviewed: 2026-12-05
 - Red Cab support is the only message channel between a tourist and a provider company.
 - A cancellation request closes with the booking status, and a refund after a request names the tourist as initiator.
 - Bookings keeps one support thread for each booking, and a party reads only its own side of the talk.
-- This domain has only these four rulings so far, and the rest of the domain is still a draft.
+- A booking or support email carries no text that a person wrote, and no contact detail of the other party.
+- This domain has only these five rulings so far, and the rest of the domain is still a draft.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -27,6 +28,8 @@ Rulings are recorded here once.
 The principal developer approved D1 and D2 on 2026-11-28, and the owner and a lawyer still confirm them in writing.
 
 The principal developer approved D3 and D4 on 2026-12-05.
+
+The principal developer approved D5 on 2026-12-06.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -202,6 +205,51 @@ A cancellation request is unanswered when all of these are true.
 | One team list that mixes threads and unanswered requests | A request can have no thread, and the two lists sort in different ways. |
 | An automatic scan for contact details | It blocks good text and passes numbers that a person writes in words. |
 
+## D5 — A booking or support email carries no text of a person (2026-12-06) \{#booking-emails\}
+
+A booking or support email holds facts of the record only, and the receiver reads any message in Red Cab.
+
+| Email | Who receives it | When |
+| --- | --- | --- |
+| Booking confirmed | Tourist | The booking is confirmed after payment. |
+| New booking | Owners of the provider company | The booking is confirmed after payment. |
+| Cancellation request sent | Tourist | Red Cab saves the request. |
+| Cancellation requested | Owners of the provider company | Red Cab saves the request. |
+| Support message alert | The Red Cab support address | A tourist or a provider company writes to support. |
+| Message from support | Tourist | Support writes to the tourist. |
+| Message from support | Owners of the provider company | Support writes to the provider company. |
+
+- No email holds the body of a support message.
+- No email holds the message of a cancellation request.
+- No email holds a phone number or an email address of another person.
+- No email holds a pickup address, a drop-off address or a special note of a booking.
+- A member of the provider company with the role Staff receives none of these emails.
+- The email "Booking confirmed" names the provider company.
+  - It says that Red Cab is not a party to the contract.
+- Each email uses the saved language of the receiver.
+  - The support message alert has no saved language, so it uses English.
+
+### Why \{#booking-emails-why\}
+
+- Red Cab does not check the cancellation request message for contact details ([D3](#cancellation-request-closing)).
+- Nobody can take back an email, so one missed phone number stays with the other party.
+- A link brings the receiver to the booking, where Red Cab controls who reads what.
+- An Owner decides refunds and settings, and the owner brief asks for no email to Staff.
+
+### What changes with it \{#booking-emails-changes\}
+
+- The receiver of a message must open Red Cab to read it.
+- A suspended provider company receives "Message from support", but its members cannot read the thread ([D4](#support-thread)).
+- The spec [api-365](/docs/60-69-initiatives/61-2026/implementation-specs/not/api-365-booking-and-bill-emails/) gives the texts and the files.
+
+### Options we did not choose \{#booking-emails-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| The email holds the messages that support wrote | A contact detail that support missed cannot be taken back. |
+| The email holds the cancellation request message | Nobody checks that message, so it can carry a phone number to the provider company. |
+| Staff of the provider company receive the emails too | Nobody asked for it, and it adds email that a Staff member cannot act on for refunds. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -217,4 +265,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does a full relay of messages count as brokerage? | Unknown. A lawyer must confirm it in writing. | Launch |
 | What does a provider cancellation look like for the tourist? | Not designed. See the Payments open questions. | Launch |
 | Does the owner confirm D1 and D2? | Pending. | Launch |
-| Who answers support, in which hours, and at which email address? | The owner names a person and an address. | Launch |
+| Who answers support, in which hours, and in which languages? | The owner names a person. | Launch |
+| Which email address does a person read each day for support? | The owner names the address. Production has no default, so support alerts fail until it is set. | Launch |
+| Is the Japanese text of the emails checked? | The principal developer checks it. | Launch |
+| Which Japanese text says that Red Cab is not a party to the contract? | The lawyer writes it. A draft is in the email until then. | Launch |

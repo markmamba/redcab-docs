@@ -7,7 +7,7 @@ doc_type: domain-overview
 normative: true
 status: current
 context: bookings
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-06
 ---
 
 ## TL;DR \{#bookings-overview\}
@@ -15,6 +15,7 @@ last_reviewed: 2026-12-05
 - A tourist asks to cancel with one cancellation request, and the provider company decides the refund.
 - Red Cab support is the only message channel between a tourist and a provider company.
 - Bookings keeps one support thread for each booking.
+- A booking or support email carries no text that a person wrote.
 - The rest of this domain is still a draft, and the first questions below list what is open.
 - No old requirement, invariant, ADR or spec is a source for this domain.
 - Every ruling goes on [Bookings decisions](./bookings-decisions.md#bookings-decisions-tldr), once.
@@ -32,9 +33,9 @@ It lists the words, the rule index and the first questions with their answers.
 | Neighbor domains | [Catalog domain](../31-catalog/index.md), [IAM domain](../32-iam/index.md), [Payments domain](../34-payments/index.md) |
 | Column truth | Not yet linked. The DBML file for this domain gets linked when its model pages exist. |
 
-Status: current for D1 to D4 only.
+Status: current for D1 to D5 only.
 
-The principal developer approved D1 and D2 on 2026-11-28, and D3 and D4 on 2026-12-05.
+The principal developer approved D1 and D2 on 2026-11-28, D3 and D4 on 2026-12-05, and D5 on 2026-12-06.
 
 The owner and a lawyer must still confirm them in writing, and [Open questions](./bookings-decisions.md#open-forks) lists each item.
 
@@ -73,3 +74,4 @@ Each rule has one section in [Bookings decisions](./bookings-decisions.md#bookin
 | Red Cab support is the only message channel | [support-channel](./bookings-decisions.md#support-channel) |
 | A cancellation request closes with the booking status | [cancellation-request-closing](./bookings-decisions.md#cancellation-request-closing) |
 | Bookings keeps one support thread for each booking | [support-thread](./bookings-decisions.md#support-thread) |
+| A booking or support email carries no text of a person | [booking-emails](./bookings-decisions.md#booking-emails) |

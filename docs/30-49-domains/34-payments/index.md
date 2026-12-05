@@ -7,7 +7,7 @@ doc_type: domain-overview
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-06
 ---
 
 ## TL;DR \{#payments-overview\}
@@ -18,6 +18,7 @@ last_reviewed: 2026-11-30
 - Red Cab bills the commission to the provider each month, outside the tourist payment.
 - A provider company needs Stripe and a card on file before its listings go live.
 - An unpaid bill hides the listings after the grace days, and the team can override it.
+- Red Cab emails the tourist about money that goes back, and the Owners about the setup and the bill.
 - Every ruling is on [Payments decisions](./payments-decisions.md#payments-decisions-tldr), once.
 
 ## About this document
@@ -37,7 +38,7 @@ Status: current.
 
 The principal developer approved D1 to D13 on 2026-11-28.
 
-The principal developer approved D14 and D15 on 2026-11-30.
+The principal developer approved D14 and D15 on 2026-11-30, D16 and D17 on 2026-12-05, and D18 on 2026-12-06.
 
 The owner and a lawyer must still confirm them in writing, and [Open questions](./payments-decisions.md#open-forks) lists each item.
 
@@ -89,3 +90,6 @@ Each rule has one section in [Payments decisions](./payments-decisions.md#paymen
 | The unpaid bill settings and the team overrides | [unpaid-bill-and-overrides](./payments-decisions.md#unpaid-bill-and-overrides) |
 | The payment start answers carry their own codes | [payment-error-codes](./payments-decisions.md#payment-error-codes) |
 | A return address must be on the Red Cab website | [payment-return-url](./payments-decisions.md#payment-return-url) |
+| A provider connects an existing Stripe account with Connect OAuth | [existing-account-oauth](./payments-decisions.md#existing-account-oauth) |
+| The grace days start at the first failed charge, and the team overrides follow fixed rules | [unpaid-bill-grace-rules](./payments-decisions.md#unpaid-bill-grace-rules) |
+| Red Cab sends emails about refunds, the provider setup and the bill | [money-emails](./payments-decisions.md#money-emails) |
