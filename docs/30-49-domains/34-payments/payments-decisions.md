@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-12-05
+last_reviewed: 2026-12-06
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -19,6 +19,7 @@ last_reviewed: 2026-12-05
 - A provider company needs Stripe and a card on file before its listings go live.
 - A provider with a Stripe account connects it with Connect OAuth.
 - Red Cab bills completed bookings each month, and an unpaid bill hides the listings after the grace days.
+- Red Cab emails the tourist about money that goes back, and the Owners about the setup and the bill.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -33,6 +34,8 @@ The principal developer approved D14 and D15 on 2026-11-30.
 The principal developer approved D16 on 2026-12-05.
 
 The principal developer approved D17 on 2026-12-05.
+
+The principal developer approved D18 on 2026-12-06.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -624,6 +627,65 @@ The team has three overrides, and each one needs a reason.
 | The retry sets `paid` at once | The team would mark a statement paid without Stripe, which D13 forbids. |
 | Roles for overrides | Nobody asked for them at launch, and a role can be added later. |
 
+## D18 — Red Cab sends emails about refunds, the provider setup and the bill (2026-12-06) \{#money-emails\}
+
+Red Cab sends one email for each money fact that a tourist or an Owner must know.
+
+| Email | Who receives it | When |
+| --- | --- | --- |
+| Refund made | Tourist | A refund of a booking succeeds. |
+| Payment returned | Tourist | A returned payment succeeds, and no booking exists. |
+| Setup finished | Owners | The Stripe account is verified and a card is on file, the first time. |
+| Monthly bill paid | Owners | Stripe collects the invoice. |
+| Card failed | Owners | The first warning day of the grace. |
+| Bill reminder | Owners | A warning day between the first and the last. |
+| Last warning | Owners | The last warning day. |
+| Listings hidden | Owners | An unpaid bill hides the listings. |
+| Listings back | Owners | The unpaid bill no longer hides the listings. |
+
+- A statement with one warning day sends "Last warning" only.
+- A lost bank dispute sends no email.
+- A refund that fails after its email sends no second email.
+- The two listing emails are about the unpaid bill only, and not about the setup gate of [D10](#provider-setup-gate).
+- A job looks for a change of the unpaid bill hide every 15 minutes.
+  - The listing test of [D17](#unpaid-bill-grace-rules) still decides what a tourist sees.
+- A grace extension sends no new warning.
+  - The email "Listings hidden" still goes out at the new end of the grace.
+- A warning email shows the end of the grace in one time zone, and it names the zone.
+  - The zone is a setting of Red Cab, because a provider company has no time zone.
+- A bill email links to the Stripe invoice page.
+  - The Owner can pay or confirm the card charge there.
+- The team receives no email about a failed bill, and it reads the bill list.
+- A member of the provider company with the role Staff receives none of these emails.
+- Each email is sent at most once.
+  - No timer tries again to queue a lost email.
+
+### Why \{#money-emails-why\}
+
+- A tourist who paid and got no booking must hear that the money goes back.
+- The bank of the tourist already handles a dispute.
+- No write happens when the grace time passes, so a job must look for the change.
+- A team admin who extends a grace already talks to that provider company.
+- An email that arrives twice is worse for trust than a rare lost email that the portal still shows.
+
+### What changes with it \{#money-emails-changes\}
+
+- Payments publishes new domain events for a refund, a paid bill, a finished setup and a changed hide.
+- The billing account keeps the time of the setup email and of the hidden email.
+- The warning job of [D17](#unpaid-bill-grace-rules) runs after the email code ships.
+- The spec [api-365](/docs/60-69-initiatives/61-2026/implementation-specs/not/api-365-booking-and-bill-emails/) gives the texts and the files.
+
+### Options we did not choose \{#money-emails-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Each write path publishes the hide change, and a job covers only the expiries | More places can miss the change. |
+| A new "grace extended" email | The team already talks to the provider company. |
+| The last warning goes out again before a new grace end | It changes the warning rule of D17. |
+| The email shows the grace end in UTC | A provider cannot read it easily. |
+| An email to the team for each failed bill | The team bill list shows it. |
+| An email for a lost dispute | The tourist started the dispute with their bank. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -647,7 +709,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
 | Does Red Cab carry a bill under ¥50 to the next statement itself? | Yes. Stripe charges ¥50 and more, and it keeps a smaller amount as customer balance. | Build |
-| What happens when the bank asks the Owner to confirm a monthly charge? | The hosted Stripe page asks at card save. In a sandbox test of a team retry, a later charge needs a confirmation, and the invoice stays open. The retry records `needs_confirmation`. Email the Owner a link, with the same grace days. | Build |
 | Who holds the live Stripe account of Red Cab? | The owner decides. | Launch |
 | What does a provider cancellation look like for the tourist? | Not designed. The provider refunds in Stripe and the booking shows cancelled. | Launch |
 | Which Latin statement name does a provider use, and does onboarding ask for it? | Yes, ask at onboarding. The default is only the letter `M`. | Build |
@@ -656,3 +717,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does the return address of the Stripe onboarding of a provider company follow [D15](#payment-return-url)? | Yes, the same origin rule. The code does not check it yet. | Build |
 | Who takes the loss of a negative balance on an account that the provider connects with OAuth? | Ask Stripe. The sandbox account shows no `losses` setting. | Launch |
 | Does the live Stripe platform need OAuth switched on in its dashboard? | Yes. The owner decides it, because the owner holds the live account. | Launch |
+| Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
+| Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
+| Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
