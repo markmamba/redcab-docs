@@ -4,7 +4,7 @@ sidebar_label: "API · Cancellation request"
 issue: "https://github.com/markmamba/red-cab-api/issues/364"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: BKG
 related:
@@ -234,7 +234,7 @@ Message of the conflict: `You already sent a cancellation request for this booki
 ### Docs
 
 - [ ] Add Bookings D3 to `bookings-decisions.md`.
-- [ ] Set spec `status: implemented` after merge.
+- [x] Set spec `status: implemented` after merge.
 
 ## Acceptance criteria
 
