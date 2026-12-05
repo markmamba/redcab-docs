@@ -647,7 +647,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
 | Does Red Cab carry a bill under ¥50 to the next statement itself? | Yes. Stripe charges ¥50 and more, and it keeps a smaller amount as customer balance. | Build |
-| What happens when the bank asks the Owner to confirm a monthly charge? | The hosted Stripe page asks at card save. A later charge that needs a confirmation is not tested. Email the Owner a link, with the same grace days. | Build |
+| What happens when the bank asks the Owner to confirm a monthly charge? | The hosted Stripe page asks at card save. In a sandbox test of a team retry, a later charge needs a confirmation, and the invoice stays open. The retry records `needs_confirmation`. Email the Owner a link, with the same grace days. | Build |
 | Who holds the live Stripe account of Red Cab? | The owner decides. | Launch |
 | What does a provider cancellation look like for the tourist? | Not designed. The provider refunds in Stripe and the booking shows cancelled. | Launch |
 | Which Latin statement name does a provider use, and does onboarding ask for it? | Yes, ask at onboarding. The default is only the letter `M`. | Build |
