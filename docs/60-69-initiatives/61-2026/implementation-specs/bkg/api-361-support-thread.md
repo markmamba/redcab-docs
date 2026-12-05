@@ -4,7 +4,7 @@ sidebar_label: "API · Support thread"
 issue: "https://github.com/markmamba/red-cab-api/issues/361"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: BKG
 related:
@@ -121,6 +121,8 @@ Hana is a tourist, Taro owns the provider company, and Mika is a team admin.
 | 12 | One event for every new message. It carries the message. | One event for each sender. | A handler of issue #365 filters on `sender_kind` and `audience`. |
 | 13 | No new error `code:`. | A code for each conflict. | The web shows the title, and it needs no branch. |
 | 14 | A reopened thread clears `closed_at` and `identities_admin_id`. | A history table of closes. | The messages are the record of what support did. |
+| 15 | A close with no `latest_message_id` gets a `422`. A value that is not a text counts as missing. | A `409`, as for an old id. | A `409` says that a new message arrived, and the team admin would reload with no end. |
+| 16 | A `source_message_id` or a `status` filter that is not a text gets a `422`. | Drop the value. | A dropped `source_message_id` saves a relay as the own words of support. A dropped `status` lists every thread. |
 
 Decision 10 has one limit.
 
@@ -194,12 +196,14 @@ No response holds a raw id.
 | A closure for a booking with no thread | `Errors::NotFoundError` | 404 |
 | The body is blank or longer than 2000 characters | `Errors::ValidationError` | 422 |
 | The team `audience` is not `tourist` or `provider` | `Errors::ValidationError` | 422 |
-| The source message is unknown or on another booking | `Errors::ValidationError` | 422 |
+| The source message is unknown, on another booking or not a text | `Errors::ValidationError` | 422 |
 | The source message is a support message | `Errors::ValidationError` | 422 |
 | The audience is the sender of the source message | `Errors::ValidationError` | 422 |
 | The source message already has a relayed copy | `Errors::ConflictError` | 409 |
 | The thread is already closed | `Errors::ConflictError` | 409 |
+| A closure with no `latest_message_id`, or with one that is not a text | `Errors::ValidationError` | 422 |
 | `latest_message_id` is not the newest message of the thread | `Errors::ConflictError` | 409 |
+| The thread list `status` is unknown or not a text | `Errors::ValidationError` | 422 |
 | A provider session with no membership or a suspended company | `Errors::ForbiddenError`, the existing codes | 403 |
 
 ### Validator and manager messages
@@ -216,7 +220,9 @@ The API returns these texts.
 | Audience is the writer | `You can only relay a message to the other party.` |
 | Already relayed | `You already relayed this message. To send a correction, write a new message.` |
 | Already closed | `This conversation is already closed. Please reload the page.` |
+| No message id on a close | `We could not tell which message you read last. Please reload the page and try again.` |
 | Newer message | `A new message arrived. Please read it before you close the conversation.` |
+| Wrong `status` filter | `Please choose a status: open, waiting_provider or closed.` |
 | No booking | `We could not find that booking.` |
 | No thread to close | `This booking has no conversation to close.` |
 
@@ -244,18 +250,19 @@ The four errors say where to find support.
 - `app/controllers/team/bookings/orders/support_messages_controller.rb`
 - `app/controllers/team/bookings/orders/support_threads/closures_controller.rb`
 - `app/domains/bookings/support_thread.rb` and `app/domains/bookings/support_message.rb`
-- `app/domains/bookings/order.rb`, the association `support_thread`, and the constant `UNANSWERED_REQUEST_AGE`
+- `app/domains/bookings/order.rb`, the association `support_thread`, the constant `UNANSWERED_REQUEST_AGE` and the method `tourist_name`
 - `app/domains/bookings/support_messages/orders/`, the requests, validators and managers of the party and team message routes
 - `app/domains/bookings/support_messages/shared/create_service.rb`
 - `app/domains/bookings/support_threads/`, the team thread list
 - `app/domains/bookings/support_threads/orders/`, the team conversation read and its plain object
-- `app/domains/bookings/support_threads/orders/closures/`, the close
-- `app/domains/bookings/orders/`, the team unanswered list
+- `app/domains/bookings/support_threads/orders/closures/`, the close with its request, validator and manager
+- `app/domains/bookings/orders/team_unanswered_index_request.rb`, with its validator and manager
 - `app/domains/bookings/events/support_message_created.rb`
 - The seven serializers of the table above, in `app/domains/bookings/`
 - `app/domains/payments/refunds/after_cancellation_request_query.rb`
 - The two files of the cancellation request that hold the four texts
 - `test/controllers/`, `test/domains/bookings/` and `test/domains/payments/refunds/`
+- `test/support/bookings_support_test_helper.rb` and `test/test_helper.rb`
 - The RBI files that `bundle exec tapioca` changes
 
 ### Migration
@@ -342,11 +349,12 @@ Step 4 runs only for a source message that was found.
 ### Manager steps for a close
 
 1. Find the booking, and raise `NotFoundError` when it is missing.
-2. Start a transaction and lock the booking.
-3. Raise `NotFoundError` when the booking has no thread.
-4. Raise `ConflictError` when the thread is `closed`.
-5. Raise `ConflictError` when `latest_message_id` is not the `uuid` of the newest message.
-6. Set `status`, `closed_at` and `identities_admin_id`.
+2. Run the close validator, and raise `ValidationError` when `latest_message_id` is missing.
+3. Start a transaction and lock the booking.
+4. Raise `NotFoundError` when the booking has no thread.
+5. Raise `ConflictError` when the thread is `closed`.
+6. Raise `ConflictError` when `latest_message_id` is not the `uuid` of the newest message.
+7. Set `status`, `closed_at` and `identities_admin_id`.
 
 A close publishes no event.
 
@@ -396,40 +404,40 @@ These questions do not block the build, and they block the launch.
 
 ### API
 
-- [ ] Add the migration, the two models, `db/schema.rb` and `docs/db/bookings.dbml`.
-- [ ] Add the create service and the event.
-- [ ] Add the tourist routes and the provider routes with their classes.
-- [ ] Add the team routes with their classes.
-- [ ] Add the refund query and the unanswered list.
-- [ ] Change the four texts of the cancellation request.
-- [ ] Add the tests of the acceptance criteria.
+- [x] Add the migration, the two models, `db/schema.rb` and `docs/db/bookings.dbml`.
+- [x] Add the create service and the event.
+- [x] Add the tourist routes and the provider routes with their classes.
+- [x] Add the team routes with their classes.
+- [x] Add the refund query and the unanswered list.
+- [x] Change the four texts of the cancellation request.
+- [x] Add the tests of the acceptance criteria.
 
 ### Docs
 
-- [ ] Set spec `status: implemented` after merge.
+- [x] Set spec `status: implemented` after merge.
 
 ## Acceptance criteria
 
-- [ ] A tourist message shows in the team thread list, and not in the provider messages.
-- [ ] A relayed copy shows for the provider company, and the source message does not change.
-- [ ] A provider reply shows for the team, and not for the tourist until a team admin relays it.
-- [ ] No party route returns a message that the other party wrote.
-- [ ] A tourist or a provider company gets a `404` for a booking of another one.
-- [ ] A Staff member reads and writes the provider messages, and only an Owner gets `sent_by`.
-- [ ] A booking in each status takes a message.
-- [ ] Each row of the state table of Bookings D4 has a test.
-- [ ] A second relay of one source message gets a `409`.
-- [ ] A close with an old `latest_message_id` gets a `409`.
-- [ ] The unanswered list holds a request of 3 days with no answer.
-- [ ] The unanswered list does not hold these requests.
+- [x] A tourist message shows in the team thread list, and not in the provider messages.
+- [x] A relayed copy shows for the provider company, and the source message does not change.
+- [x] A provider reply shows for the team, and not for the tourist until a team admin relays it.
+- [x] No party route returns a message that the other party wrote.
+- [x] A tourist or a provider company gets a `404` for a booking of another one.
+- [x] A Staff member reads and writes the provider messages, and only an Owner gets `sent_by`.
+- [x] A booking in each status takes a message.
+- [x] Each row of the state table of Bookings D4 has a test.
+- [x] A second relay of one source message gets a `409`.
+- [x] A close with an old `latest_message_id` gets a `409`.
+- [x] The unanswered list holds a request of 3 days with no answer.
+- [x] The unanswered list does not hold these requests.
   - A request newer than 3 days.
   - A request with a later refund or a later provider message.
   - A request on a booking that is not `confirmed`.
-- [ ] A failed refund and a refund before the request do not count as an answer.
-- [ ] No team support route changes a row of `bookings_orders`, `payments_refunds` or `payments_charges`.
-- [ ] A party session gets a `401` on each team route.
-- [ ] The event is published once for each new message, after the commit.
-- [ ] The lists add no query for each row.
+- [x] A failed refund and a refund before the request do not count as an answer.
+- [x] No team support route changes a row of `bookings_orders`, `payments_refunds` or `payments_charges`.
+- [x] A party session gets a `401` on each team route.
+- [x] The event is published once for each new message, after the commit.
+- [x] The lists add no query for each row.
 
 ## Verification
 
@@ -446,3 +454,4 @@ bundle exec brakeman
 | Date | Reviewer | Outcome |
 | --- | --- | --- |
 | 2026-12-05 | Principal developer | Approved |
+| 2026-12-05 | Opus code review | No high finding. The fixes are in API pull request #378. |
