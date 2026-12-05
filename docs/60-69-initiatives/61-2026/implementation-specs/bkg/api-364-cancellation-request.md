@@ -85,7 +85,7 @@ Evidence: `db/schema.rb` (table `bookings_orders`), `docs/db/bookings.dbml`, `co
 | 9 | The request strips the message, and a blank message becomes `nil`. | Keep the text as sent. | A blank message and no message mean the same, and the column has one empty value. |
 | 10 | The serializers add only the two columns. The web reads `status` to know that a request is closed. | A derived word `cancellation_request_state`. | The API does not repeat a fact that `status` holds. |
 | 11 | A full refund sets `cancellation_initiator` to `tourist` when `cancellation_requested_at` is set, and to `provider` when it is not. `Bookings::Orders::ApplyRefundService` holds the rule once. | Always `provider`. The rule in each Payments caller. | The refund followed the request of the tourist. One home stops two copies from drifting apart. |
-| 12 | A booking with `service_starts_at: null` cannot take a request. | Allow the request. | A guard blocks when it cannot decide. The B2C path always sets `service_starts_at`. |
+| 12 | A booking with `service_starts_at: null` cannot take a request. | Allow the request. | A guard blocks when it cannot decide. The check constraint `bookings_orders_hold_columns_together` keeps the column filled, so this rule is a guard only. |
 | 13 | The create action returns the booking through `Bookings::Orders::TouristsShowManager`. | Return the order with no review state. | The tourist booking detail serializer needs `review_eligibility`, and the show manager builds it. |
 | 14 | The message is a one-way reason. No reply exists in Red Cab, and the provider answers through support. | A reply thread on the request. | [Bookings D2 — Red Cab support is the only message channel](/docs/30-49-domains/bookings/bookings-decisions/#support-channel) forbids a direct channel. |
 | 15 | No team read changes. The only team booking serializer is `Bookings::TeamDisputedOrderBaseSerializer`, which lists disputes. | Add the columns to the dispute list. | The dispute list is not a booking read. The team pages of `red-cab-web` issue #229 and the support thread of issue #361 add the team view. |
@@ -113,7 +113,6 @@ The request carries no price and no refund amount.
 - `db/migrate/{timestamp}_add_cancellation_request_to_bookings_orders.rb`
 - `db/schema.rb`
 - `docs/db/bookings.dbml`
-- `app/domains/bookings/order.rb`
 - `config/routes/tourists_routes.rb`
 - `app/controllers/tourists/bookings/orders/cancellation_requests_controller.rb`
 - `app/domains/bookings/orders/cancellation_requests/tourists_create_request.rb`
@@ -127,6 +126,9 @@ The request carries no price and no refund amount.
 - `app/domains/payments/provider_events/handlers/dispute_closed_manager.rb`
 - `app/domains/payments/refunds/import_manager.rb`
 - `test/domains/bookings/orders/cancellation_requests/`
+- `test/domains/payments/provider_events/handlers/provider_refund_events_test.rb`
+- `test/domains/bookings/orders/complete_manager_refund_race_test.rb`
+- `sorbet/rbi/dsl/bookings/order.rbi` and the two path helper files in `sorbet/rbi/dsl/`
 - `test/controllers/tourists/bookings/orders/cancellation_requests_controller_test.rb`
 - `test/shared/errors/error_code_contract_test.rb` (no new code, so no change expected)
 
@@ -144,7 +146,9 @@ add_check_constraint(
 )
 ```
 
-- The migration also changes the comments of `cancellation_initiator`, `cancellation_reason`, `cancellation_fee_percentage` and `cancellation_free_cutoff_hours`.
+- The migration also changes the comments of four columns on `bookings_orders`.
+  - The columns are `cancellation_initiator`, `cancellation_reason`, `cancellation_fee_percentage` and `cancellation_free_cutoff_hours`.
+  - It also changes the last two comments on `bookings_checkout_sessions`, because they carry the same fee text.
   - The new comments say that the provider decides the refund and that Red Cab keeps no fee ([Payments D5](/docs/30-49-domains/payments/payments-decisions/#cancellation-policy-owner)).
 - The migration of the comments uses `change_column_comment`, and it does not touch any value.
 
