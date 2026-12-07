@@ -117,7 +117,6 @@ Do not use `PROVIDER_PROFILE_DISPLAY_TIMEZONE` or other hardcoded constants for 
 | Cancellation tier `hours_before_service` vs slot start | Snapshotted `service_timezone` on booking |
 | Checkout session `expires_at` sweep | Snapshotted or listing geography at creation |
 | Auto-complete 24h after slot end | Snapshotted `service_timezone` |
-| `available_for_payout_at` clearing gate | Snapshotted `service_timezone` |
 | Seasonal override date ranges (when implemented) | Listing geography timezone |
 
 ---

@@ -68,7 +68,7 @@ Table names use `{domain}_{model_plural}` prefix.
 | PRV | Provider company and onboarding | `providers/` | `Providers::Company` → `providers_companies`; `Providers::Membership` → `providers_memberships` |
 | CAT | Catalog & Inventory | `catalog/` | `Catalog::Listing` → `catalog_listings` |
 | BKG | Booking & Checkout | `bookings/` | `Bookings::Booking` → `bookings_bookings` |
-| PAY | Payments & Payouts | `payments/` | `Payments::Charge` → `payments_charges` |
+| PAY | Payments | `payments/` | `Payments::Charge` → `payments_charges` |
 | REV | Reviews & Ratings | `reviews/` | `Reviews::Review` → `reviews_reviews` |
 | NOT | Notifications | `notifications/` | `Notifications::Dispatch` → `notifications_dispatches` |
 
@@ -101,7 +101,7 @@ Shared datetime utilities: `app/shared/date_time_utils.rb` — see [Date / Time 
 
 - **Synchronous:** Manager in context A calls `::Catalog::Pricing::CalculateQuoteManager` or `::Bookings::CreateFromQuoteManager` — never raw SQL across tables.
 - **The one shared transaction (CR-1):** `Bookings::CheckoutManager` calls `::Catalog::Availability::ReserveSeatsManager` inside its own `ActiveRecord::Base.transaction` block.
-- **Asynchronous:** publish domain events; `notifications/`, payout queuing, rating recalculation consume them via jobs.
+- **Asynchronous:** publish domain events; `notifications/`, the commission bill, rating recalculation consume them via jobs.
   - No model callbacks.
 
 ---

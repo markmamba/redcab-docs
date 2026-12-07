@@ -404,8 +404,9 @@ These extend the baseline API conventions with Red Cab domain rules:
    - Manager calls `Catalog::Pricing::CalculateQuoteManager` and snapshots the result.
 2. **Never mutate booking snapshots.** No update path for price, commission, or cancellation policy snapshots after create.
 3. **Payments reads snapshots only.**
-   - Charge, refund and payout managers take a `booking:` and read its frozen snapshots.
-   - They never recompute commission from the live `CommissionRateSetting`.
+   - A charge copies its amount from the checkout session.
+   - The monthly bill job reads the commission rate copied onto each Booking.
+   - Payments never reads the live `CommissionRateSetting` for an existing sale.
 4. **Seat reservation only via guarded command.** `Catalog::Availability::ReserveSeatsManager` is the only writer of `available_seats` decrement; called inside `Bookings::CheckoutManager`'s transaction.
 5. **Domain events after commit.** Publish past-tense events (`BookingCreated`, `PaymentSucceeded`) after transaction commits; consumers are idempotent.
 6. **Provider event ingestion in Payments only.** Verified provider events converge state; never roll back committed booking transitions.
