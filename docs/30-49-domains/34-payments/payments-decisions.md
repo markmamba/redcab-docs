@@ -705,7 +705,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does passing messages between a tourist and a provider count as brokerage? | No. A lawyer must confirm it. | Support rule |
 | Does the owner confirm D1 to D13? | Pending. | Launch |
 | Does Red Cab refund a payment that it cannot honor, for example when the seat hold ended? | Yes, at once. This is an exception to D5. A platform can refund a direct charge, and the refund comes out of the provider balance. | Build |
-| Does a lost dispute count like a full refund in the commission base? | Yes. | Build |
+| Does a lost dispute count like a refund of the lost amount in the commission base? | Yes. The code does this, up to the amount not yet refunded. | Build |
 | Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
 | Does Red Cab carry a bill under ¥50 to the next statement itself? | Yes. Stripe charges ¥50 and more, and it keeps a smaller amount as customer balance. | Build |
