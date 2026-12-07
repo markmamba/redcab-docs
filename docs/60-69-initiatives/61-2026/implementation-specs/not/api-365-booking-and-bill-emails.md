@@ -4,7 +4,7 @@ sidebar_label: "API · Booking and bill emails"
 issue: "https://github.com/markmamba/red-cab-api/issues/365"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: NOT
 related:
@@ -101,6 +101,7 @@ Evidence: `app/domains/shared/domain_events/publisher.rb`, `app/domains/notifica
 | 10 | A booking time shows in `bookings_orders.service_timezone`, and the zone name follows it. | The zone of the receiver. | The date and time convention names the Service Timezone. |
 | 11 | The production block of `config/red_cab.yml` gives `support_email` no default. Every mail key that needs it lists it in `required_settings`. | Keep the placeholder. | A guard must block. An alert must not go to an address that nobody reads. |
 | 12 | Cursor drafts the Japanese text. The principal developer checks it before launch. | Wait for the checked text before the merge. A new issue for the check. | The locale test needs both languages. The principal developer reads and speaks Japanese. |
+| 28 | `Notifications::Dispatches::ProcessManager` blocks a dispatch with a blank receiver address, with the reason `Missing recipient email`. | Let the mailer fail. | An alert can be saved while `support_email` is blank, and such a row must never reach the mailer. |
 
 ### Money events (pull request 2)
 
@@ -227,19 +228,19 @@ No route, request body or response changes.
 ### Files to create or modify, pull request 1
 
 - `db/migrate/{timestamp}_add_booking_and_support_mail_keys_comment.rb`, a `change_column_comment` on `notifications_dispatches.mail_key`.
-- `db/schema.rb` and `docs/db/notifications.dbml`.
+- `db/schema.rb`, `docs/db/notifications.dbml` and `docs/db/redcab.dbml`.
 - `config/red_cab.yml` (no production default of `support_email`).
 - `app/domains/notifications/dispatch.rb` (7 mail keys).
-- `app/domains/notifications/dispatches/process_manager.rb` (7 rows).
+- `app/domains/notifications/dispatches/process_manager.rb` (7 rows and decision 28).
 - `app/domains/notifications/dispatches/shared/enqueue_manager.rb` (decision 6).
 - `app/domains/notifications/shared/provider_owners_enqueue_service.rb` and `tourist_enqueue_service.rb`.
 - `app/domains/notifications/shared/booking_email_arguments_service.rb`, which builds the string values of one booking.
 - `app/domains/notifications/shared/owner_decision_enqueue_service.rb` (calls the new Owner service).
 - `app/domains/notifications/{mail_key}/enqueue_manager.rb` for the 7 keys.
-- `app/domains/bookings/events/booking_confirmed.rb` (add `EVENT_NAME`).
+- `app/domains/bookings/events/booking_confirmed.rb` (add `EVENT_NAME`) and `support_message_created.rb` (comment).
 - `app/domains/shared/domain_events/publisher.rb` (3 handlers).
 - `app/mailers/notifications/booking_mailer.rb` and `support_mailer.rb`.
-- `app/mailers/application_mailer.rb` or a concern in `app/mailers/notifications/`, for the shared formats.
+- `app/mailers/notifications/email_formats.rb`, a concern for the shared formats.
 - `app/views/notifications/booking_mailer/` and `support_mailer/`.
 - `config/locales/notifications.en.yml` and `notifications.ja.yml`.
 - `test/mailers/`, `test/mailers/previews/notifications/` and `test/domains/notifications/`.
@@ -260,9 +261,15 @@ No route, request body or response changes.
 - `app/domains/payments/provider_events/handlers/refund_succeeded_manager.rb`, `billing_invoice_paid_manager.rb`, `billing_card_saved_manager.rb` and `merchant_account_updated_manager.rb`.
 - `app/domains/payments/provider_merchant_accounts/providers_oauth_connection_create_manager.rb`.
 - `app/domains/notifications/` (9 keys, 9 enqueue managers, `mail_map_row.rb`, `process_manager.rb`).
-- `app/domains/notifications/shared/unpaid_bill_warning_key.rb` or a service with the same rule (decision 24).
+- `app/domains/notifications/shared/unpaid_bill_warning_key_service.rb`, the rule of decision 24.
+- `app/domains/notifications/shared/unpaid_bill_warning_enqueue_service.rb`, which the three warning managers call.
+- `app/domains/notifications/shared/commission_statement_email_arguments_service.rb`, which builds the string values of one statement.
+- `app/domains/payments/commission_statements/overdue_companies_query.rb`, the new method `statements_relation`.
+- `app/domains/payments/events/unpaid_bill_warned.rb` (comment).
 - `app/domains/shared/domain_events/publisher.rb` (6 handlers).
 - `app/mailers/notifications/refund_mailer.rb` and `provider_billing_mailer.rb`, with views, locales, previews and tests.
+- `app/mailers/application_mailer.rb`, where `mail_localized` also takes a block for the subject values.
+- `app/mailers/notifications/email_formats.rb`, the format of a billing month.
 
 ### Migration, pull request 2
 
@@ -332,47 +339,47 @@ Hana books a charter of ¥50,000 from the company of Taro, who is the only Owner
 
 ### API, pull request 1
 
-- [ ] Add the 7 mail keys, the map rows and the comment migration.
-- [ ] Add the shared services and the fix of decision 6.
-- [ ] Add the 7 enqueue managers and the 3 publisher handlers.
-- [ ] Add the 2 mailers, the views, the locales and the previews.
-- [ ] Remove the production default of `support_email`.
-- [ ] Add the tests.
+- [x] Add the 7 mail keys, the map rows and the comment migration.
+- [x] Add the shared services and the fix of decision 6.
+- [x] Add the 7 enqueue managers and the 3 publisher handlers.
+- [x] Add the 2 mailers, the views, the locales and the previews.
+- [x] Remove the production default of `support_email`.
+- [x] Add the tests.
 
 ### API, pull request 2
 
-- [ ] Add the two columns, the backfill and the comment migration.
-- [ ] Add the 5 events and publish them.
-- [ ] Add the two announce managers and the sweep job.
-- [ ] Add the 9 mail keys, managers, mailers, views, locales and previews.
-- [ ] Turn on the warning entry and add the hide entry.
-- [ ] Add the tests.
+- [x] Add the two columns, the backfill and the comment migration.
+- [x] Add the 5 events and publish them.
+- [x] Add the two announce managers and the sweep job.
+- [x] Add the 9 mail keys, managers, mailers, views, locales and previews.
+- [x] Turn on the warning entry and add the hide entry.
+- [x] Add the tests.
 
 ### Docs
 
 - [ ] The principal developer checks the Japanese text before launch.
-- [ ] Set spec `status: implemented` after both merges.
+- [x] Set spec `status: implemented` after both merges.
 
 ## Acceptance criteria
 
-- [ ] Each row of the two mail key tables creates one dispatch for each receiver (US-1 to US-10).
-- [ ] The same event sent twice creates no second dispatch.
-- [ ] A dispatch uses the saved language of its receiver.
-- [ ] A member with the role Staff and a removed member get no dispatch.
-- [ ] A test puts a phone number in a support message, a cancellation message and a booking note.
-- [ ] No email of that test holds the phone number.
-- [ ] An error in an enqueue manager does not fail the request or the provider event, and it reaches Sentry.
-- [ ] A failure of `perform_later` leaves the dispatch `failed`, and a repeated event queues it again.
-- [ ] `support_message_alert` with a blank `support_email` ends `failed` and is reported.
-- [ ] A second `BillingInvoicePaidManager` run on a paid statement publishes nothing.
-- [ ] A refund event for a refund that is already `succeeded` publishes nothing.
-- [ ] A lost dispute sends no email.
-- [ ] A card save and an account verification in either order send one setup email to each Owner.
-- [ ] A company that was set up before the migration gets no setup email.
-- [ ] The hide job sends one "hidden" email for one hide, and one "shown" email when it ends.
-- [ ] A second hide of the same company sends a new "hidden" email.
-- [ ] A grace extension of a hidden company gives "shown" with the next hide time.
-- [ ] No client-side price computation.
+- [x] Each row of the two mail key tables creates one dispatch for each receiver (US-1 to US-10).
+- [x] The same event sent twice creates no second dispatch.
+- [x] A dispatch uses the saved language of its receiver.
+- [x] A member with the role Staff and a removed member get no dispatch.
+- [x] A test puts a phone number in a support message, a cancellation message and a booking note.
+- [x] No email of that test holds the phone number.
+- [x] An error in an enqueue manager does not fail the request or the provider event, and it reaches Sentry.
+- [x] A failure of `perform_later` leaves the dispatch `failed`, and a repeated event queues it again.
+- [x] `support_message_alert` with a blank `support_email` ends `failed` and is reported.
+- [x] A second `BillingInvoicePaidManager` run on a paid statement publishes nothing.
+- [x] A refund event for a refund that is already `succeeded` publishes nothing.
+- [x] A lost dispute sends no email.
+- [x] A card save and an account verification in either order send one setup email to each Owner.
+- [x] A company that was set up before the migration gets no setup email.
+- [x] The hide job sends one "hidden" email for one hide, and one "shown" email when it ends.
+- [x] A second hide of the same company sends a new "hidden" email.
+- [x] A grace extension of a hidden company gives "shown" with the next hide time.
+- [x] No client-side price computation.
 
 ## Verification
 
