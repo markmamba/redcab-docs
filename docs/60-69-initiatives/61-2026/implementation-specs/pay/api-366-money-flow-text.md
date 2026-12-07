@@ -4,7 +4,7 @@ sidebar_label: "API · Money flow text"
 issue: "https://github.com/markmamba/red-cab-api/issues/366"
 repos:
   - red-cab-api
-status: approved
+status: implemented
 phase: 2
 context: PAY
 related:
@@ -192,23 +192,23 @@ The three files are in `app/domains/payments/provider_merchant_accounts/`.
 
 ### API
 
-- [ ] Edit the instruction text (A1 to A12).
-- [ ] Add the migration and update `db/schema.rb` (B1 to B12).
-- [ ] Edit the DBML notes (C1 to C13).
-- [ ] Edit the three messages (D1 to D3).
+- [x] Edit the instruction text (A1 to A12).
+- [x] Add the migration and update `db/schema.rb` (B1 to B12).
+- [x] Edit the DBML notes (C1 to C13).
+- [x] Edit the three messages (D1 to D3).
 
 ### Docs
 
 - [x] Update `domain-to-code-mapping.md`, `backend.md` and `datetime-and-timezones.md`.
 - [x] Reword the lost dispute question on the payments decisions page.
-- [ ] Set spec `status: implemented` after merge.
+- [x] Set spec `status: implemented` after merge.
 
 ## Acceptance criteria
 
-- [ ] `AGENTS.md` and `db/AGENTS.md` hold the word "payout" only inside the name `net_payout_amount_jpy`.
-- [ ] The diff of `db/schema.rb` changes only the version line, one table comment and 11 column comments.
-- [ ] The migration rolls back and runs again with no other diff.
-- [ ] `bin/rails test` and `bundle exec rubocop` pass.
+- [x] `AGENTS.md` and `db/AGENTS.md` hold the word "payout" only inside the name `net_payout_amount_jpy`.
+- [x] The diff of `db/schema.rb` changes only the version line, one table comment and 11 column comments.
+- [x] The migration rolls back and runs again with no other diff.
+- [x] `bin/rails test` and `bundle exec rubocop` pass.
 
 ## Verification
 
