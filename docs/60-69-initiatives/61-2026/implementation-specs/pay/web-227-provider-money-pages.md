@@ -60,7 +60,7 @@ A provider company has no page to finish the setup or to read a bill.
 | 5 | The checklist does not block the card step before the Stripe step. | A locked card step. | The API accepts both orders. |
 | 6 | The last step says "Setup is complete". | "Your listings are live". | No response says it for the whole company. |
 | 7 | Every Stripe address comes from the API. The web opens it with `window.location.assign`. | Build an address. | The API owns the Stripe calls. |
-| 8 | After a Stripe page, the page shows "This can take a few seconds" and a button "Check again". | A timer that reads again. | Stripe sends the state to the API later. |
+| 8 | After a Stripe page, the page shows a short wait note and a button "Check again". | A timer that reads again. | Stripe sends the state to the API later. |
 | 9 | The portal shows the API message for a `409` or a `422`. | A code for each failure. | The portal is English only. |
 | 10 | All times use `providerCompany.service_timezone`, and the banner names the zone. | A fixed zone. | The web never hardcodes a zone. |
 | 11 | The web shows API amounts only. It adds no total of its own. | Sum the lines. | The web never computes money. |
@@ -126,13 +126,38 @@ The page picks its content from `status` and `connection`.
 | `restricted`, `created` | Stripe needs more information | "Continue on Stripe" (create), "Connect an account I already have" (OAuth) |
 | `disabled`, reason `application.deauthorized` | Red Cab was removed from your Stripe account | "Connect again" (OAuth) |
 | `disabled`, other reason | Stripe turned off this account | "Connect an account I already have" (OAuth), "Continue on Stripe" (create) |
-| `verified` | Your Stripe account is connected | "Open Stripe dashboard", "Next: add a card" |
-| any other value | We cannot show the Stripe state | None |
+| `verified` | Your Stripe account is connected | "Next: add a card", "Open Stripe dashboard" |
+| any other `status` or `connection` | We cannot show the Stripe state | None |
 
 - A `verified` account has no button that changes it.
 - `has_requirements_due` adds the line "Stripe asks for more information".
 - `?link=expired` adds "The Stripe link ended, so please continue again."
-- "Open Stripe dashboard" is a constant link to `https://dashboard.stripe.com`.
+- "Open Stripe dashboard" is a constant link to `https://dashboard.stripe.com`, in a new tab.
+- `?from=stripe` shows "This can take a few seconds." and the button "Check again".
+- Staff see the state and the Staff text from the table below.
+
+The `status` badge has these labels.
+
+| `status` | Label |
+| --- | --- |
+| `onboarding` | Setting up |
+| `restricted` | Restricted |
+| `disabled` | Turned off |
+| `verified` | Connected |
+
+The page also shows these texts.
+
+| Place | Text |
+| --- | --- |
+| State `null`, explanation | Tourists pay you directly on Stripe. The money goes to your Stripe account and then to your bank. Red Cab does not hold your money. |
+| State `null`, title of the list | What you need |
+| State `null`, item 1 | Your company name and address |
+| State `null`, item 2 | The name of the company representative, in kana and kanji |
+| State `null`, item 3 | A bank account of the company |
+| State `null`, item 4 | An identity document issued in Japan |
+| Staff | Only an Owner can connect or change the Stripe account. Ask your Owner. |
+| Failed read | We could not load your Stripe account. Please reload the page. |
+| No Stripe address, also on the card page | We could not open Stripe. Please try again. |
 
 ### The Connect OAuth return page
 
@@ -147,10 +172,16 @@ The page sends `code` and `state` exactly one time.
 | `code` and `state`, Owner | Calls the connection, then replaces the address with `/providers/payments/stripe`. |
 | `error=access_denied` | Says "You did not allow the connection." It makes no call. |
 | `code` or `state` is missing | Says "Please start the connection again." |
-| `422` or `409` | Shows the API message and a link to the Stripe page. |
+| `422` or `409` | Shows the API message and the link "Back to the Stripe account page". |
 | Staff | Says "Ask your Owner." It makes no call. |
+| Any other `error` value | Says "This Stripe link has ended. Please start the connection again." |
+| Another failure | Says "We could not connect your Stripe account. Please try again." |
 
 After a failure, the page removes the query from the address and keeps the message.
+
+- It uses `window.history.replaceState`, so the loader does not run again.
+- During the call, it says "We are connecting your Stripe account."
+- The API message is the first value that exists: `messages.base`, a field message, `title`, `message`.
 
 ### The card page
 
@@ -158,7 +189,43 @@ After a failure, the page removes the query from the address and keeps the messa
   - With `commission_rate: null`, it shows no rate line.
 - It says that the Owner types the card on a Stripe page.
 - The Owner button is "Add card", or "Change card" when `card_status` is `active`.
-- `?from=stripe` follows design decision 8.
+- `?from=stripe` follows design decision 8, with the note "A new card can take a few seconds to show."
+  - Pull request 2 makes this change, because pull request 1 says "This can take a few seconds."
+
+The card page shows these texts.
+
+| Place | Text |
+| --- | --- |
+| Page title | Card for the monthly bill |
+| Title of the explanation | How Red Cab earns |
+| Explanation | You pay nothing to join. Red Cab sends you one bill each month. The bill is a commission on your completed bookings, after refunds. |
+| Rate line | The current commission rate is [percent] |
+| Card fields | Card, Expires |
+| Note for the Owner | You type the card on a Stripe page. Red Cab never sees the card number. |
+| Staff, saved card | A card is saved. Ask your Owner to change it. |
+| Staff, no card | No card is saved yet. Ask your Owner to add it. |
+| Failed read | We could not load your card state. Please reload the page. |
+
+### The setup checklist
+
+The checklist is on the dashboard, for a company with the status `approved`.
+
+| Place | Text |
+| --- | --- |
+| Title | Finish your setup |
+| Step 1 | Red Cab approved your company |
+| Step 2 | Connect your Stripe account |
+| Step 3 | Add a card for the monthly bill |
+| Step badge | Done, Not done |
+| Step 2 button, no account | Start |
+| Step 2 button, account exists | Continue |
+| Step 3 button | Add card |
+| Not complete | Tourists cannot see your listings until you finish these steps. |
+| Not complete, Staff | The line above, and "Ask your Owner." |
+| Complete | Setup is complete. |
+| Failed read | We could not load your setup state. Please reload the page. |
+
+The checklist stays on the dashboard after the setup is complete.
 
 ### The overview and the bill detail
 
@@ -208,6 +275,13 @@ Add the three codes with these texts.
 | `merchant_account_not_verified` | Connect your Stripe account. |
 | `billing_card_not_active` | Add a card for the monthly bill. |
 | `unpaid_bill_overdue` | Pay your unpaid Red Cab bill. |
+
+The title of the hidden reasons depends on the listing status.
+
+| Listing status | Title |
+| --- | --- |
+| `draft` | Tourists cannot see this listing until you fix these items. |
+| `published` | Tourists cannot see this listing. |
 
 Three codes do not turn Publish off: `no_active_pricing_policy`, `billing_card_not_active` and `unpaid_bill_overdue`.
 
@@ -277,6 +351,7 @@ Pull request 2 is the bills.
 
 - [ ] Pull request 1: setup.
 - [ ] Pull request 2: bills.
+- [ ] Pull request 2: the new wait note on the card page.
 
 ### Docs
 
