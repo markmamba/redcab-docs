@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-08
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -20,6 +20,7 @@ last_reviewed: 2026-12-06
 - A provider with a Stripe account connects it with Connect OAuth.
 - Red Cab bills completed bookings each month, and an unpaid bill hides the listings after the grace days.
 - Red Cab emails the tourist about money that goes back, and the Owners about the setup and the bill.
+- The provider portal shows the Stripe state and the rate to Owner and Staff.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -36,6 +37,8 @@ The principal developer approved D16 on 2026-12-05.
 The principal developer approved D17 on 2026-12-05.
 
 The principal developer approved D18 on 2026-12-06.
+
+The principal developer approved D19 on 2026-12-08.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -686,6 +689,48 @@ Red Cab sends one email for each money fact that a tourist or an Owner must know
 | An email to the team for each failed bill | The team bill list shows it. |
 | An email for a lost dispute | The tourist started the dispute with their bank. |
 
+## D19 — What a provider company reads and does about money (2026-12-08) \{#provider-money-reads\}
+
+The provider portal shows the money state to Owner and Staff, and only an Owner changes it ([D10](#provider-setup-gate)).
+
+- Owner and Staff read the Stripe account state of their company.
+- Owner and Staff read the current commission rate.
+  - Each bill line still uses the rate copied at checkout ([D4](#commission-base)).
+- Staff receive no address of the Stripe invoice page.
+  - Staff read each bill and each bill line in the provider portal.
+- An Owner pays a failed bill on the Stripe invoice page.
+  - Red Cab gives the provider no action that charges the card again.
+- The return addresses of the Stripe onboarding follow [D15](#payment-return-url).
+- The Connect OAuth return page is `/providers/payments/stripe/connected`.
+
+### Why \{#provider-money-reads-why\}
+
+- The setup checklist of D10 needs the Stripe state.
+- An Owner should know the rate before the Owner saves a card.
+- The Stripe invoice page lets anyone with the address pay the bill.
+  - A payment is a payment setting, and only an Owner handles those.
+- A saved card does not charge a failed bill at once.
+  - So the Owner needs a direct way to pay.
+- A foreign return address would send an Owner from a Stripe page to another site.
+- The provider portal of the website starts with `/providers`.
+
+### What changes with it \{#provider-money-reads-changes\}
+
+- A new route returns the Stripe account state.
+- The billing account response holds the current rate.
+- The statement responses hold `invoice_url: null` for Staff.
+- The validator of the Stripe onboarding checks the origin of both addresses.
+- Each Stripe environment lists the new return address in its Connect OAuth settings.
+- The specs [api-382](/docs/60-69-initiatives/61-2026/implementation-specs/pay/api-382-provider-money-reads/) and [web-227](/docs/60-69-initiatives/61-2026/implementation-specs/pay/web-227-provider-money-pages/) give the files.
+
+### Options we did not choose \{#provider-money-reads-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Staff get the Stripe invoice address | Staff could pay the bill, and the page may show payment details. |
+| An Owner action that retries the charge | Stripe already gives a page to pay, and [D17](#unpaid-bill-grace-rules) gives the retry to the team. |
+| The rate only on the bill lines | A new provider company sees no rate before its first bill. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -714,7 +759,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which Latin statement name does a provider use, and does onboarding ask for it? | Yes, ask at onboarding. The default is only the letter `M`. | Build |
 | Does Stripe bill the Climate contribution that the hosted page shows, and can the platform turn it off for a provider? | Ask Stripe. | Launch |
 | Who turns on the payouts of a provider? | The provider, in its Stripe dashboard. Payouts are manual and off at first, and funds arrive after about 4 days. | Launch |
-| Does the return address of the Stripe onboarding of a provider company follow [D15](#payment-return-url)? | Yes, the same origin rule. The code does not check it yet. | Build |
+| What does an Owner do when the Stripe invoice address has expired? | Ask Red Cab support, and the team uses "retry the charge". Stripe ends the address some days after the invoice. | Launch |
 | Who takes the loss of a negative balance on an account that the provider connects with OAuth? | Ask Stripe. The sandbox account shows no `losses` setting. | Launch |
 | Does the live Stripe platform need OAuth switched on in its dashboard? | Yes. The owner decides it, because the owner holds the live account. | Launch |
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
