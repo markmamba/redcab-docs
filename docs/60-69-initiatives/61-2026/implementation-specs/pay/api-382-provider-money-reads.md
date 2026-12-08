@@ -4,7 +4,7 @@ sidebar_label: "API · Provider money reads"
 issue: "https://github.com/markmamba/red-cab-api/issues/382"
 repos:
   - red-cab-api
-status: draft
+status: implemented
 phase: 2
 context: PAY
 related:
@@ -136,11 +136,11 @@ OAUTH_RETURN_PATH = '/providers/payments/stripe/connected'
 
 ### API
 
-- [ ] Merchant account read.
-- [ ] Commission rate in the billing account response.
-- [ ] Invoice address hidden from Staff.
-- [ ] Origin check of the onboarding addresses.
-- [ ] Return path.
+- [x] Merchant account read.
+- [x] Commission rate in the billing account response.
+- [x] Invoice address hidden from Staff.
+- [x] Origin check of the onboarding addresses.
+- [x] Return path.
 
 ### Rollout
 
@@ -148,17 +148,17 @@ OAUTH_RETURN_PATH = '/providers/payments/stripe/connected'
 
 ### Docs
 
-- [ ] Set spec `status: implemented` after merge.
+- [x] Set spec `status: implemented` after merge.
 
 ## Acceptance criteria
 
-- [ ] Owner and Staff read the state of their own company, and `null` with no row.
-- [ ] The read of one company never returns the row of another company.
-- [ ] The read never returns `provider_ref` or `provider_payload`.
-- [ ] `commission_rate` is present when `billing_account` is `null`.
-- [ ] Staff get `invoice_url: null` on the list and on the detail.
-- [ ] A foreign `return_url` or `refresh_url` gives `422` with no Stripe call.
-- [ ] The authorize address holds the new path.
+- [x] Owner and Staff read the state of their own company, and `null` with no row.
+- [x] The read of one company never returns the row of another company.
+- [x] The read never returns `provider_ref` or `provider_payload`.
+- [x] `commission_rate` is present when `billing_account` is `null`.
+- [x] Staff get `invoice_url: null` on the list and on the detail.
+- [x] A foreign `return_url` or `refresh_url` gives `422` with no Stripe call.
+- [x] The authorize address holds the new path.
 
 ## Verification
 
@@ -173,3 +173,4 @@ bundle exec rubocop
 | Date | Reviewer | Outcome |
 | --- | --- | --- |
 | 2026-12-08 | Opus review of the design claims | The plan holds, with six changes that the principal developer approved. |
+| 2026-12-08 | Review of `red-cab-api` PR #383 | Merged. The tests pass, and no real Stripe call was made. |
