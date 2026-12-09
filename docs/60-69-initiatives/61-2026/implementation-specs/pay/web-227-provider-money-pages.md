@@ -4,7 +4,7 @@ sidebar_label: "Web · Provider money pages"
 issue: "https://github.com/markmamba/red-cab-web/issues/227"
 repos:
   - red-cab-web
-status: draft
+status: implemented
 phase: 2
 context: PAY
 related:
@@ -354,13 +354,13 @@ Pull request 2 is the bills.
 
 ### Web
 
-- [ ] Pull request 1: setup.
-- [ ] Pull request 2: bills.
-- [ ] Pull request 2: the new wait note on the card page.
+- [x] Pull request 1: setup.
+- [x] Pull request 2: bills.
+- [x] Pull request 2: the new wait note on the card page.
 
 ### Docs
 
-- [ ] Set spec `status: implemented` after merge.
+- [x] Set spec `status: implemented` after merge.
 
 ## Acceptance criteria
 
