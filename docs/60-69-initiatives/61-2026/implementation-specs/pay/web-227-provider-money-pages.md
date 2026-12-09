@@ -256,12 +256,17 @@ The banner is on the dashboard and on the overview.
 - It reads the statements with `status: "failed"`.
 - The hide time of one statement is the later of `grace_ends_at` and `listings_shown_until`.
 - The banner uses the statement with the earliest hide time.
+- A failed statement with no hide time is used only when no failed statement has one.
+  - Then the banner shows the first sentence of the warning and no date.
+  - The banner also shows the first sentence only when the Service Timezone is missing.
+  - A failed statement never gives "no banner".
 
 | Case | Text | Owner buttons |
 | --- | --- | --- |
-| Hide time is later than now | We could not charge your card for the [month] bill of [amount]. Your listings are hidden on [date] ([zone]), in [n] days. | "Pay this bill", "Change card" |
+| Hide time is later than now | We could not charge your card for the [month] bill of [amount]. Your listings are hidden on [date and time] ([zone]), in [n] days. | "Pay this bill", "Change card" |
 | Hide time is now or earlier | Your listings are hidden because the [month] bill of [amount] is not paid. Confirmed bookings stay. | "Pay this bill", "Change card" |
 
+- `[date and time]` has the form `10 Dec 2026, 04:03`, in the Service Timezone.
 - `[n]` rounds up to whole days.
 - Staff see the text and "Ask your Owner to pay this bill."
 - The service takes the current time as an argument, so a test can set it.
