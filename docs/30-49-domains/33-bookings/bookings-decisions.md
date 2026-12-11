@@ -17,7 +17,8 @@ last_reviewed: 2026-12-06
 - A cancellation request closes with the booking status, and a refund after a request names the tourist as initiator.
 - Bookings keeps one support thread for each booking, and a party reads only its own side of the talk.
 - A booking or support email carries no text that a person wrote, and no contact detail of the other party.
-- This domain has only these five rulings so far, and the rest of the domain is still a draft.
+- A full refund of a confirmed booking cancels it and frees the tour time.
+- This domain has only these six rulings so far, and the rest of the domain is still a draft.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -30,6 +31,8 @@ The principal developer approved D1 and D2 on 2026-11-28, and the owner and a la
 The principal developer approved D3 and D4 on 2026-12-05.
 
 The principal developer approved D5 on 2026-12-06.
+
+The principal developer approved D6 on 2026-12-11.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -250,6 +253,25 @@ A booking or support email holds facts of the record only, and the receiver read
 | The email holds the cancellation request message | Nobody checks that message, so it can carry a phone number to the provider company. |
 | Staff of the provider company receive the emails too | Nobody asked for it, and it adds email that a Staff member cannot act on for refunds. |
 
+## D6 — A full refund cancels the booking (2026-12-11) \{#full-refund-cancels\}
+
+A full refund of a confirmed booking cancels the booking and frees the tour time.
+
+- Another tourist can then book the freed time.
+- A part refund keeps the booking confirmed.
+- A full refund of a completed booking marks it as refunded, because the tour already happened.
+
+### Why \{#full-refund-cancels-why\}
+
+- A tourist who has all the money back does not travel.
+- A time that stays blocked loses a sale for the provider company.
+
+### Options we did not choose \{#full-refund-cancels-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| The provider company cancels the booking by hand after the refund | A forgotten step would keep the time blocked. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -259,7 +281,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Question | Proposed default | Blocks |
 | --- | --- | --- |
 | What are the use cases of a tourist and a provider for a booking? | Only the cancellation request and support are written. | Every other ruling |
-| Does a full refund cancel the booking and release the seat? | Yes. A part refund only records the amount. The release goes through the guarded hold services only. | Build |
 | Does the provider get a decline button for a request? | No. The provider replies through Red Cab support. | Build |
 | How long does Red Cab keep support messages? | Not decided. Ask the lawyer. | Launch |
 | Does a full relay of messages count as brokerage? | Unknown. A lawyer must confirm it in writing. | Launch |

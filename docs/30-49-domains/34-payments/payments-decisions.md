@@ -21,6 +21,7 @@ last_reviewed: 2026-12-08
 - Red Cab bills completed bookings each month, and an unpaid bill hides the listings after the grace days.
 - Red Cab emails the tourist about money that goes back, and the Owners about the setup and the bill.
 - The provider portal shows the Stripe state and the rate to Owner and Staff.
+- Red Cab returns a payment at once when it cannot make a booking from it.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -39,6 +40,8 @@ The principal developer approved D17 on 2026-12-05.
 The principal developer approved D18 on 2026-12-06.
 
 The principal developer approved D19 on 2026-12-08.
+
+The principal developer approved D20 on 2026-12-11.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -731,6 +734,26 @@ The provider portal shows the money state to Owner and Staff, and only an Owner 
 | An Owner action that retries the charge | Stripe already gives a page to pay, and [D17](#unpaid-bill-grace-rules) gives the retry to the team. |
 | The rate only on the bill lines | A new provider company sees no rate before its first bill. |
 
+## D20 — Red Cab returns a payment that cannot become a booking (2026-12-11) \{#return-payment-without-booking\}
+
+Red Cab returns the full payment at once when it cannot make a booking from it.
+
+- One example is a payment that arrives after the held tour time ended.
+- The money comes back from the Stripe account of the provider company.
+- The tourist gets the email "Payment returned" ([D18](#money-emails)).
+- This is the one exception to [D5 — The provider owns the cancellation policy](#cancellation-policy-owner).
+
+### Why \{#return-payment-without-booking-why\}
+
+- The tourist paid and has no tour, so no cancellation policy applies.
+- A wait for the provider company would leave the tourist with no money and no booking.
+
+### Options we did not choose \{#return-payment-without-booking-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| The provider company decides the refund | No booking exists, so the provider company has nothing to decide. |
+
 ## Open questions \{#open-forks\}
 
 These items are proposed, not agreed, and no page may treat them as rules.
@@ -749,7 +772,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does Red Cab have a registered number for qualified invoices? | Ask the owner. | The monthly invoice |
 | Does passing messages between a tourist and a provider count as brokerage? | No. A lawyer must confirm it. | Support rule |
 | Does the owner confirm D1 to D13? | Pending. | Launch |
-| Does Red Cab refund a payment that it cannot honor, for example when the seat hold ended? | Yes, at once. This is an exception to D5. A platform can refund a direct charge, and the refund comes out of the provider balance. | Build |
 | Does a lost dispute count like a refund of the lost amount in the commission base? | Yes. The code does this, up to the amount not yet refunded. | Build |
 | Does the commission include consumption tax, and does the invoice carry the registered number for qualified invoices? | Ask the owner and a tax adviser. | Launch |
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |

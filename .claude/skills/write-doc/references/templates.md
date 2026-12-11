@@ -12,7 +12,7 @@ Contents:
 - Runbook
 
 Every section has two parts: what goes in it, and a filled example.
-- The examples of the feature design doc and the runbook are illustrative. The names in them are not real columns or rulings.
+- The examples of the runbook are illustrative. The names in them are not real columns or rulings.
 - A section with nothing to say is left out, and no section is renamed.
 
 ## Facts ledger (all doc types)
@@ -222,176 +222,62 @@ description: "{One line.}"
 ## Related docs
 ```
 
-## Feature design doc (`60-69-initiatives/61-2026/{feature}/index.md`)
+## Feature design doc (`30-49-domains/{nn}-{domain}/{feature}.md`)
 
-Use it when a change to how the system works needs a design before any issue exists, and no domain ruling covers it yet.
-- It lives with the programs under `61-2026/`, so it is non-normative until its rulings become decision entries.
-- The rulings it needs go to the owner first, and then to `{domain}-decisions.md`.
-- Per-issue shipping design stays in `implementation-specs/`.
+Use it to say what one feature does, before any issue exists.
+- The readers are engineers and the business owner.
+- One page per feature, and every later change edits the same page.
+- A new feature gets a new page under its domain.
+- The page holds no technical design.
+  - No table, column, service, file, route or error code appears on it.
+  - The GitHub issue holds the technical approach, the database changes and the money handling.
+- A ruling that changes also gets a decision entry, and the page links to it.
 
 The sections, in this order, and no others:
 
 ```markdown
 # {Feature name, a noun phrase}
 
+{One sentence: what the feature lets a person do.}
+
+**Status: Planned.**         (or Live)
+
 ## TL;DR                      (only when the page passes 1,000 words)
 ## Words used in this doc
 ## Problem
-### Worked example: {one person or value}
-### What the data shows       (only when counts exist)
+### Worked example: {one person}
 ## Context
 ## User stories
 ## Rules
+### Money                     (only when the feature moves money)
 ## Direction
-### Worked example: {the same person}, after the change   (optional)
-### {One heading per surface: Database, Backend, Web, Email}
+### Worked example: {the same person}, after the change
+### What {the person} sees    (only when the screen has more than one state)
 ## Rejected options
 ## Out of scope
-## Rollout
-### Existing records
-### Dry run
-### After release
 ## Open questions
+## Related decisions
 ```
 
-### `## TL;DR`
-
-- At most five bullets, written last, one fact each.
-- The limit, the mechanism, the change the user sees, and what stays the same.
-
-### `## Words used in this doc`
-
-- A table with the columns Word and Meaning, and the meaning is one plain sentence.
-- Only the words a reader needs that no section explains where it uses them. Usually 5 to 10 rows.
-- The Word column names the kind: "the table `bookings`", "the model `Booking::Reservation`", "provider owner".
-- A column the page adds is defined once, in the `### Database` table, and not here.
-
-```markdown
-## Words used in this doc
-
-| Word | Meaning |
+| Section | What goes in it |
 | --- | --- |
-| Tourist | A person who books a ride on the marketplace |
-| Provider owner | The person who owns a provider company and its listings |
-| The model `Booking::Reservation` | One booking of a listing by a tourist, in the table `bookings` |
-| Checkout hold | The seats that stay reserved for a tourist while they pay |
-```
+| Status line | `Planned` when nobody can use the feature, `Live` when they can. On a live page, a new rule ends with "(planned)". |
+| TL;DR | At most five bullets, one fact each. Write it last. |
+| Words used in this doc | A table with Word and Meaning, usually 3 to 6 rows. |
+| Problem | Who suffers and what they suffer, then the goal. |
+| Context | What happens today and what limits the design, in a few bullets. |
+| User stories | `US-1: As {role}, I want {goal}, so {reason}.` The role is a person, never "a user". |
+| Rules | A table with Rule, Applies to and Example. `Applies to` holds a story number or "always". |
+| Money | The same table, for who pays, who refunds and how much. Examples use yen amounts. |
+| Direction | The solution in business words, then one bullet for each change a person sees. |
+| Rejected options | A table with Option and Why it lost. |
+| Out of scope | One line for each thing the feature does not do. |
+| Open questions | A table with Question, Who answers and Status. A rule that nobody agreed is "proposed, not agreed". |
+| Related decisions | One link for each decision entry behind the rules. |
 
-### `## Problem`
-
-- The lead sentence names who suffers and what they suffer, in business words.
-  - No table, column, service or file name appears in this section.
-- A technical problem with no business cost is still a problem, and the lead says what it costs engineers.
-- Then the facts that show the problem is real: a report, a count, a ticket.
-- The last bullet states the goal.
-- `### Worked example` walks one real person through the problem, as numbered steps.
-  - It composes facts already on the page, so it adds no fact. The ledger marks it derived.
-- `### What the data shows` holds the counts, each with its source and a one-line reading.
-
-```markdown
-## Problem
-
-Tourists lose their checkout hold while they still type their card number.
-- A hold lasts 10 minutes, and the payment form takes longer on a slow phone.
-- The tourist pays for seats that another tourist has already booked, and support refunds the payment.
-- The goal is that a tourist who started paying in time can finish paying.
-
-### Worked example: Mika on a slow connection
-
-1. Mika selects 2 seats at 09:00 and the hold starts.
-2. Mika opens the payment form at 09:07 and types the card number until 09:11.
-3. The hold ended at 09:10, so the seats are free, and another tourist books them at 09:10.
-4. Mika's payment is accepted at 09:11 and support must refund it.
-```
-
-### `## Context`
-
-- The parts of the system the problem touches, each as a black box: what it does, not how.
-- One bullet per part, with a link to the page that explains it.
-- The current state, in the order it happens.
-- The constraints that bound the design: a launch, a budget, a deadline.
-- No columns, no code, no history.
-
-### `## User stories`
-
-- One line per story, numbered `US-1`, `US-2`, in the form "As {role}, I want {goal}, so {reason}".
-- The actor is a person's role: tourist, provider owner, Red Cab admin. Never "a user" or "the system".
-  - For an automatic behaviour, name the role who benefits.
-  - The behaviour itself is a `## Rules` row with `Applies to` set to "always".
-- Each line is specific enough to become one or more rows of `## Rules`.
-
-```markdown
-## User stories
-
-- US-1: As a tourist, I want my hold to stay while I pay, so I do not pay for seats I lose.
-- US-2: As a provider owner, I want no double booking, so I never turn a paying guest away.
-- US-3: As Red Cab support, I want fewer refund cases, so I can answer real problems.
-```
-
-### `## Rules`
-
-- A table with the columns Rule, Applies to and Example, and never a prose paragraph.
-- `Applies to` holds a story number, or the word "always".
-- The example is one concrete value or person.
-
-```markdown
-## Rules
-
-| Rule | Applies to | Example |
-| --- | --- | --- |
-| A hold ends 10 minutes after it starts | always | Mika's hold from 09:00 ends at 09:10 |
-| A payment started before the hold ends extends the hold until the payment result | US-1 | Mika's card step started at 09:07, so the hold stays |
-| An extended hold never lasts more than 15 minutes in total | US-2 | Mika's hold ends at 09:15 at the latest |
-```
-
-### `## Direction`
-
-- The lead sentence states the solution in business words, then one bullet per change a person sees.
-- Then one `###` per surface the change touches: Database, Backend, Web, Email, in that order.
-- Under each surface: the tables and columns in a table, and the services by name.
-  - A column carries its table: `bookings.hold_expires_at`.
-- A claim about code shows 2 to 5 verbatim lines under it, with `# path:start-end` first.
-- A diagram goes here when the flow has a branch, a state change or a relationship between records. Use skill `mermaid-diagram`.
-- A single path of steps is a numbered list.
-
-### `## Rejected options`
-
-- A table with the columns Option, How it works and Why it lost.
-- Every option a reader will think of, so nobody asks "why not X" in review.
-- The chosen option is not in this table, because `## Direction` holds it.
-
-### `## Out of scope`
-
-- One line per thing this page does not change, with where it is handled instead.
-- A side finding from the design work gets its own issue, and the line names it.
-
-### `## Rollout`
-
-- Numbered steps in deploy order, each one a change that can ship alone.
-- `### Existing records` says what happens to rows that exist today, and whether we backfill.
-- `### Dry run` names the report a person reads before the change is live, and reads again after.
-  - A feature behind a flag, a shadow period or a count query are all dry runs.
-- `### After release` is a table with the columns What we watch, How often and Who.
-  - The first row is the measure that shows the change worked, with its value today.
-  - Every row names the person who reads it, because a report nobody reads is cut.
-  - When the person or the value is not known, write "Not set" and add an open question.
-
-### `## Open questions`
-
-- A table with the columns Question, Who answers and Status.
-- Status is "open", or "proposed, not agreed" for a rule, number or decision the AI proposed and nobody discussed.
-- Implementation details are not open questions, because the engineer decides them in the PR.
-
-### Self-check for a feature design doc
-
-| Check | How |
-| --- | --- |
-| Every story has a rule | Each `US-n` appears in the `Applies to` column at least once, or the page explains why not |
-| Every rule has an example | No empty `Example` cell |
-| The rejected option is named | Each option says why it lost, in one sentence |
-| The rollout names its dry run | A report a person reads before the change goes live, and reads again after |
-| The problem is in business words | `## Problem` names no table, column, service or file |
-| Context is a black box | `## Context` links the page of each neighbour and never lists its columns |
+- A section with nothing to say is left out.
+- Aim for under 120 lines.
+- A full example is the page `docs/30-49-domains/33-bookings/cancellation-requests.md`.
 
 ## Runbook (`90-99-engineering-meta/` or the area it belongs to)
 

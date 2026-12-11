@@ -21,7 +21,7 @@ The reader starts cold. They must understand the page in one read.
 | --- | --- | --- |
 | A ruling of a domain (what we decided, why, what we did not choose) | **Decision entry** | `docs/30-49-domains/{nn}-{domain}/{domain}-decisions.md`, as a new `## D<n>` section |
 | Front door, model page or use-case page of a domain | **Domain page** | `docs/30-49-domains/{nn}-{domain}/index.md`, `models/{slug}.md` or `use-cases/{slug}.md` |
-| A change to how the system works that needs a design before any issue, with no ruling yet | **Feature design doc** | `docs/60-69-initiatives/61-2026/{feature}/index.md` |
+| What one feature does, in business words, written before any issue and updated with each change | **Feature design doc** | `docs/30-49-domains/{nn}-{domain}/{feature}.md` |
 | Non-normative teaching story | **Explainer** | `docs/70-79-business/74-explainers/{slug}.md` |
 | Engineering how-to or convention | **Convention** | Under `20-29-backend/`, `50-59-frontend/`, or `90-99-engineering-meta/` |
 | Steps a person runs by hand | **Runbook** | Under `90-99-engineering-meta/`, or the area it belongs to |
