@@ -73,6 +73,7 @@ Tourists and provider companies write to Red Cab support, but the team has no pa
 | A team admin can write a message of up to 2,000 characters to the tourist or to the provider company. | US-5 | Ken asks Hana how large the suitcases are. |
 | A new message changes the state of the talk as in [Bookings D4](./bookings-decisions.md#support-thread). | US-5 | A message to Taro sets "waiting for the provider company". |
 | A team admin can close a talk, and a new message opens it again. | US-6 | Taro answers after Ken closed the talk, so it is open again. |
+| A team admin closes a talk only after reading its newest message. | US-6 | A new message from Taro arrives while Ken reads, so the page asks Ken to read it first. |
 | A saved message never changes. | always | Ken sends a second message to correct the first. |
 | Support never changes a booking, a price, a policy or a refund. | always | Ken cannot move Hana's tour to another day. |
 | Every active team admin can do all of this, because team admins have no roles. | always | Aiko and Ken have the same pages. |
