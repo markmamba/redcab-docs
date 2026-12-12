@@ -5,12 +5,12 @@ sidebar_position: 4
 description: A tourist and a provider company talk through Red Cab support, and never directly.
 doc_type: feature-design
 context: bookings
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-12
 ---
 
 A tourist and a provider company talk about a booking through Red Cab support, and never directly.
 
-**Status: Planned.**
+**Status: Live for the tourist.** The pages of the provider company are planned.
 
 ## Words used in this doc
 

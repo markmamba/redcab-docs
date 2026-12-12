@@ -5,12 +5,12 @@ sidebar_position: 3
 description: A tourist asks the provider company to cancel a booking, and the provider company decides the refund.
 doc_type: feature-design
 context: bookings
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-12
 ---
 
 A tourist asks the provider company to cancel a booking, and the provider company decides the refund.
 
-**Status: Planned.**
+**Status: Live for the tourist.** The pages of the provider company are planned.
 
 ## Words used in this doc
 

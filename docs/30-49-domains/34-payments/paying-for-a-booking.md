@@ -5,12 +5,12 @@ sidebar_position: 3
 description: A tourist sees who sells the tour, then pays that provider company on a Stripe page.
 doc_type: feature-design
 context: payments
-last_reviewed: 2026-12-11
+last_reviewed: 2026-12-12
 ---
 
 A tourist sees who sells the tour, then pays that provider company on a Stripe page.
 
-**Status: Live.** A rule or screen that ends with "(planned)" does not work yet.
+**Status: Live.**
 
 ## Words used in this doc
 
@@ -52,8 +52,8 @@ A tourist pays without being told who sells the tour.
 
 | Rule | Applies to | Example |
 | --- | --- | --- |
-| Before paying, the tourist sees the legal name of the provider company. (planned) | US-1 | "Taro Bus sells this tour." |
-| Before paying, the tourist reads that Red Cab is not a party to the contract. (planned) | US-1 | "Red Cab is not a party to this contract." |
+| Before paying, the tourist sees the legal name of the provider company. | US-1 | "Taro Bus sells this tour." |
+| Before paying, the tourist reads that Red Cab is not a party to the contract. | US-1 | "Red Cab is not a party to this contract." |
 | The tourist must accept the cancellation policy before paying. | US-1 | Hana ticks the box. |
 | The tour time is held for 15 minutes. | US-2 | Hana starts at 09:00, so her time is held until 09:15. |
 | A tourist never pays twice for one booking. | US-2 | Hana selects "Pay now" again and reads that she already paid. |
@@ -73,9 +73,9 @@ A tourist pays without being told who sells the tour.
 
 Checkout shows the seller before payment, and tells the tourist clearly how the payment ended.
 
-- The policy step shows the provider company, the notice, the price and the policy. (planned)
+- The policy step shows the provider company, the notice, the price and the policy.
 - The tourist pays on the Stripe page and comes back to Red Cab.
-- The page after payment says what happened and what to do next. (planned)
+- The page after payment says what happened and what to do next.
 
 ### Worked example: Hana, after the change
 
@@ -89,10 +89,10 @@ Checkout shows the seller before payment, and tells the tourist clearly how the 
 | Situation | The page shows |
 | --- | --- |
 | Payment worked | The confirmed booking |
-| The tourist left the Stripe page without paying (planned) | That no money was taken, and a button to try again while the time is held |
-| The held time ended (planned) | That the time is no longer held, and a button to choose again |
+| The tourist left the Stripe page without paying | That no money was taken, and a button to try again while the time is held |
+| The held time ended | That the time is no longer held, that Red Cab returns a payment if one was taken, and a button to choose again |
 | The tourist already paid | "Do not pay again", and a link to the booking |
-| The payment is still being checked | A request to wait, and a link to the booking |
+| The payment is still being checked, after 60 seconds or when the check fails | "Do not pay again", and a link to My bookings |
 | The Stripe page has ended | A request to choose the tour time again |
 
 ## Rejected options
