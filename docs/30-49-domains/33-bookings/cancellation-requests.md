@@ -10,7 +10,7 @@ last_reviewed: 2026-12-12
 
 A tourist asks the provider company to cancel a booking, and the provider company decides the refund.
 
-**Status: Live for the tourist.** The pages of the provider company are planned.
+**Status: Live.**
 
 ## Words used in this doc
 
