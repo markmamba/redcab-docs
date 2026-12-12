@@ -10,7 +10,7 @@ last_reviewed: 2026-12-12
 
 A tourist and a provider company talk about a booking through Red Cab support, and never directly.
 
-**Status: Live for the tourist.** The pages of the provider company are planned.
+**Status: Live.**
 
 ## Words used in this doc
 
