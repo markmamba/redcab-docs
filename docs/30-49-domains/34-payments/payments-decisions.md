@@ -832,8 +832,9 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
 - A late payment cannot become a booking.
   - A payment is late when the tourist paid after the hold ended.
   - Red Cab uses the time that Stripe gives for the payment, not the time when Red Cab processes the event.
-  - A tourist who paid while the hold was still held is not late.
-  - This is true even when Red Cab processes the event after the hold ended.
+  - A tourist who paid before the hold ended keeps the booking only when the hold is still held at processing.
+  - The expiry job can release a hold before Red Cab processes the payment event.
+  - Red Cab then returns the payment, because it cannot confirm a released hold.
   - Red Cab returns a late payment in full at once, as [D20](#return-payment-without-booking) says.
   - Red Cab does not accept a late payment, even when the slot is free.
 - A second payment for one checkout session keeps the first payment.
@@ -901,7 +902,7 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
 | Accept a late payment when the slot is free | The rule for a free slot is not defined, and a provider may get a booking it did not expect. |
 | Accept an unmatched payment when the hold is live | It needs a second way to make a booking, and the amount cannot be trusted without a charge. |
 | The team reviews each double payment before the return | Most double payments need no decision, and a wait leaves the tourist with no money. |
-| The time of processing decides "late" | A replay can run after the hold ended, and a tourist who paid on time would get a return. |
+| The time of processing alone decides "late" | A replay can run after the hold ended, and a tourist who paid on time would get a return, also when the hold is still held. |
 
 ## Open questions \{#open-forks\}
 

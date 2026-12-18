@@ -71,7 +71,8 @@ A tourist can pay and get no booking, and nobody returns the money.
 | Rule | Applies to | Example |
 | --- | --- | --- |
 | A late payment is returned in full at once. | US-1, US-4 | Aiko pays 12,000 yen at 10:20 for a hold that ended at 10:15. Red Cab returns 12,000 yen. |
-| The time of the payment decides "late", not the time of processing. | US-1, US-4 | Aiko pays at 10:10. Red Cab processes the event at 10:20 after a fault. The payment is on time, so Aiko gets her booking. |
+| The time of the payment decides "late", not the time of processing, when the hold is still held. | US-1, US-4 | Aiko pays at 10:10. Red Cab processes the event at 10:12 after a fault. The hold is still held, so Aiko gets her booking. |
+| A payment before the hold end is returned when the hold is no longer held. | US-1, US-4 | Aiko pays at 10:14. The expiry job releases the hold at 10:15. Red Cab processes the event at 10:16 and returns the payment. |
 | Red Cab does not accept a late payment, even when the slot is free. | US-4 | Ken did not book. The slot is free at 10:20, and Red Cab still returns Aiko's payment. |
 | A double payment keeps the first payment and returns each extra payment in full. | US-1 | Aiko pays in two browser tabs. Red Cab keeps one payment of 12,000 yen and returns the other. |
 | An unmatched payment is returned in full, even when the hold is live. | US-1 | Red Cab lost its saved payment, and Aiko pays at 10:10. Red Cab returns the payment. |
