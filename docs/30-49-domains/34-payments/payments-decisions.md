@@ -47,6 +47,14 @@ The principal developer approved D20 on 2026-12-11.
 
 The principal developer approved D21 and D22 on 2026-12-18.
 
+The principal developer changed D22 on 2026-12-19.
+
+The change splits the work into three pull requests.
+
+It removes the accept path and adds a proof of a Red Cab payment.
+
+It also adds rules for a dashboard refund and a dispute.
+
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
 The heading shape is `## D1 — Title (YYYY-MM-DD)` followed by a stable anchor.
@@ -817,20 +825,39 @@ A repeated payment start for one checkout session sends Stripe the same paramete
 
 ## D22 — A payment page ends with its hold, and a late or double payment goes back (2026-12-18) \{#late-and-double-payment\}
 
-Red Cab ends a payment page with its hold and returns each late or double payment in full.
+Red Cab ends a payment page with its hold and returns each late, double or unmatched payment in full.
 
 - Red Cab ends the Stripe payment page at the hold end with the Stripe call that expires a Checkout Session.
   - Stripe then sends the event `checkout.session.expired`, and Red Cab already handles it.
-- A late payment cannot become a booking when the checkout session has expired or another tourist holds the slot.
-  - Red Cab returns it in full at once, as [D20](#return-payment-without-booking) says.
+- A late payment cannot become a booking.
+  - A payment is late when the tourist paid after the hold ended.
+  - Red Cab uses the time that Stripe gives for the payment, not the time when Red Cab processes the event.
+  - A tourist who paid while the hold was still held is not late.
+  - This is true even when Red Cab processes the event after the hold ended.
+  - Red Cab returns a late payment in full at once, as [D20](#return-payment-without-booking) says.
   - Red Cab does not accept a late payment, even when the slot is free.
 - A second payment for one checkout session keeps the first payment.
   - Red Cab returns each extra payment in full at once.
-  - The tourist gets the email "Payment returned" ([D18](#money-emails)).
-- A paid page that has no `Payments::Charge` is found with the `client_reference_id` of the event `checkout.session.completed`.
-  - The `client_reference_id` is the uuid of the checkout session.
-- The team portal lists every unmatched payment and every double payment with its state.
-  - A team admin can watch them there.
+- Red Cab returns every unmatched payment in full.
+  - An unmatched payment is a Red Cab payment that has no `Payments::Charge`.
+  - Red Cab never accepts an unmatched payment, even when the hold is still live.
+- A payment is a Red Cab payment only with proof.
+  - The proof is the PaymentIntent metadata `checkout_session_uuid`.
+  - The connected account, the amount and the currency of the payment must match the checkout session.
+  - A payment with no proof is not a Red Cab payment.
+  - Red Cab ends its event as unused and saves no case.
+- Red Cab never returns a payment that has a booking.
+- The tourist gets the email "Payment returned" for each return ([D18](#money-emails)).
+  - The email goes to the payer of a known checkout session only.
+  - A payment with an unknown checkout session has no email and no payer name on the list.
+- A provider company may refund a payment in its Stripe dashboard before Red Cab does.
+  - A full refund marks the case as returned.
+  - A partial refund stays on the list for the team.
+- An open dispute stops the return.
+  - The case shows the state "disputed" until the dispute closes.
+- The team portal lists every return with its state.
+  - It lists late, double and unmatched payments.
+  - It also lists the returns that [D20](#return-payment-without-booking) makes when the pickup place check fails.
 - Red Cab returns the money by itself, and the team does not start the return.
 - Red Cab builds `StripeProvider#refund` first, because each rule above needs it.
 
@@ -843,13 +870,26 @@ Red Cab ends a payment page with its hold and returns each late or double paymen
 - A tourist can pay twice, for example from two browser tabs.
 - Today a payment with no matching `Payments::Charge` makes the provider event fail.
   - The money stays on the account of the provider company, with no record and no return.
+- The proof protects the platform from a return of a payment that Red Cab did not make.
+  - The Stripe account of a provider company may take other payments.
+- The time of the payment decides "late", because a replay of an event can run long after the payment.
 
 ### What changes with it \{#late-and-double-payment-changes\}
 
-- The work comes in two pull requests.
-  - Pull request 2 builds the handler for an unmatched payment, `StripeProvider#refund` and the team list.
-  - Pull request 3 ends the page at the hold end and sets the rule for a late payment.
-- `payment_succeeded` must reach the replay of failed provider events, or the team must see it, so no payment is lost.
+- The work comes in three pull requests.
+  - Pull request 2a builds `StripeProvider#refund` and the return of a late payment that has a saved charge.
+  - Pull request 2a needs no migration.
+  - Pull request 2b adds the table for return cases, the unmatched payment and the team list.
+  - Pull request 3 ends the page at the hold end.
+- Every return of one payment uses one Stripe idempotency key: `return:<PaymentIntent id>`.
+  - When the payment has no PaymentIntent id, the key uses the `cs_` id of the payment page.
+  - Every parameter of the call is stable, so a repeat gets the same refund.
+  - Stripe ends a key after 24 hours.
+  - So Red Cab looks for an existing refund of the PaymentIntent before it calls Stripe.
+- A replay of `payment_succeeded` must run the return.
+  - The replay sweep replays only events that Red Cab created after the deploy of pull request 2a.
+  - The team list shows each older failed event.
+- The provider refund events and the dispute events of a payment with no booking must not fail.
 - The cost of the returned payment and the Stripe fee need an answer in [Open questions](#open-forks).
 
 ### Options we did not choose \{#late-and-double-payment-options\}
@@ -859,7 +899,9 @@ Red Cab ends a payment page with its hold and returns each late or double paymen
 | Keep the page open and return the late payment | The tourist sees a charge and a return, and support has more work. |
 | Hold the slot while a page is open | The slot stays blocked for up to 30 minutes, and the provider loses sales. |
 | Accept a late payment when the slot is free | The rule for a free slot is not defined, and a provider may get a booking it did not expect. |
+| Accept an unmatched payment when the hold is live | It needs a second way to make a booking, and the amount cannot be trusted without a charge. |
 | The team reviews each double payment before the return | Most double payments need no decision, and a wait leaves the tourist with no money. |
+| The time of processing decides "late" | A replay can run after the hold ended, and a tourist who paid on time would get a return. |
 
 ## Open questions \{#open-forks\}
 
@@ -894,8 +936,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
 | Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
-| Who pays the Stripe fee on a late or double payment that Red Cab returns? | Ask Stripe whether it returns the fee in Japan. Until then, the Stripe account of the provider company pays it. | Pull request 2 |
-| Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2 |
-| A payment has no `Payments::Charge` and its hold is still live. Does Red Cab accept it or return it? | Accept it when the hold is live and the checkout session has no other succeeded payment. Return it in every other case. | Pull request 2 |
-| Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2 |
+| Who pays the Stripe fee on a late or double payment that Red Cab returns? | Ask Stripe whether it returns the fee in Japan. Until then, the Stripe account of the provider company pays it. | Pull request 2a |
+| Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2a |
+| Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2b |
 | Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |
