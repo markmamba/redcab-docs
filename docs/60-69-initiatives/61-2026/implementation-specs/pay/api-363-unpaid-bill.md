@@ -111,7 +111,8 @@ The pay call `POST /v1/invoices/{id}/pay` was checked on 2026-12-05 with the API
 Two parts of the retry have no sandbox proof.
 - The adapter method `retry_invoice_payment` ran only against a fake Stripe client in the tests.
 - The case "the idempotency key is still in use" of decision 35 was not reproduced for a pay call.
-- The sandbox showed the code `idempotency_key_in_use` for a Checkout Session create call on 2026-12-18. See [Payments D21](/docs/30-49-domains/payments/payments-decisions/#payment-retry-same-parameters).
+- The sandbox showed the code `idempotency_key_in_use` for a Checkout Session create call on 2026-12-18.
+  - See [Payments D21](/docs/30-49-domains/payments/payments-decisions/#payment-retry-same-parameters).
 
 ## Design decisions
 

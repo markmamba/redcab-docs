@@ -776,14 +776,18 @@ A repeated payment start for one checkout session sends Stripe the same paramete
 - Stripe answers a key that another call still uses with the code `idempotency_key_in_use` and the status 409.
   - The Stripe library raises `Stripe::APIError` for this answer.
   - The adapter gives the reason `payment_preparing` ([D14](#payment-error-codes)).
-- The Stripe client waits 3 seconds to connect and 10 seconds to read, and it tries a failed call 1 more time.
+- The Stripe client waits 3 seconds to connect and 10 seconds to read.
+  - It tries a failed call 1 more time.
   - A payment start makes 2 Stripe calls, so the worst case is 53 seconds.
   - The gateway in front of the API waits 60 seconds.
-- Replaces: the rule that a repeated call reads the open page and never calls `initiate_payment` again, and the rule that rejected a stable `expires_at` (decisions 10 and 15 of the spec `api-357-direct-charge`).
+- Replaces two rules of the spec `api-357-direct-charge` (decisions 10 and 15).
+  - A repeated call reads the open page and never calls `initiate_payment` again.
+  - A stable `expires_at` is not allowed.
 
 ### Why \{#payment-retry-same-parameters-why\}
 
-- Stripe can make the payment page while Red Cab saves no charge, for example when the answer is lost or the server stops.
+- Stripe can make the payment page while Red Cab saves no charge.
+  - This happens when the answer is lost or the server stops.
 - The old retry sent a new `expires_at` with the same key, so Stripe refused it.
 - The tourist then got `payment_preparing` on every retry until the hold ended, because nothing was working and nothing could finish.
 - The sandbox showed three facts on 2026-12-18.
@@ -795,9 +799,12 @@ A repeated payment start for one checkout session sends Stripe the same paramete
 
 - The adapter contract `initiate_payment` takes `expires_at:`.
 - `FakeProvider` refuses a repeated key with other parameters, as Stripe does.
-- The payment page stays open until 33 minutes after the hold ends. [D22](#late-and-double-payment) closes it at the hold end.
-- If the address of the web changes during a deploy, `return_url` changes. The retry then gives a 500 error until Stripe ends the key, after 24 hours.
-- A payment page that Stripe made and Red Cab did not save is still possible. A paid page with no charge needs the handler of [D22](#late-and-double-payment).
+- The payment page stays open until 33 minutes after the hold ends.
+  - [D22](#late-and-double-payment) closes it at the hold end.
+- If the address of the web changes during a deploy, `return_url` changes.
+  - The retry then gives a 500 error until Stripe ends the key, after 24 hours.
+- A payment page that Stripe made and Red Cab did not save is still possible.
+  - A paid page with no charge needs the handler of [D22](#late-and-double-payment).
 
 ### Options we did not choose \{#payment-retry-same-parameters-options\}
 
@@ -810,7 +817,7 @@ A repeated payment start for one checkout session sends Stripe the same paramete
 
 ## D22 — A payment page ends with its hold, and a late or double payment goes back (2026-12-18) \{#late-and-double-payment\}
 
-Red Cab ends the payment page when the hold ends, and it returns in full each payment that cannot become a booking.
+Red Cab ends a payment page with its hold and returns each late or double payment in full.
 
 - Red Cab ends the Stripe payment page at the hold end with the Stripe call that expires a Checkout Session.
   - Stripe then sends the event `checkout.session.expired`, and Red Cab already handles it.
@@ -822,7 +829,8 @@ Red Cab ends the payment page when the hold ends, and it returns in full each pa
   - The tourist gets the email "Payment returned" ([D18](#money-emails)).
 - A paid page that has no `Payments::Charge` is found with the `client_reference_id` of the event `checkout.session.completed`.
   - The `client_reference_id` is the uuid of the checkout session.
-- The team portal lists every unmatched payment and every double payment with its state, so a team admin can watch them.
+- The team portal lists every unmatched payment and every double payment with its state.
+  - A team admin can watch them there.
 - Red Cab returns the money by itself, and the team does not start the return.
 - Red Cab builds `StripeProvider#refund` first, because each rule above needs it.
 
@@ -833,7 +841,8 @@ Red Cab ends the payment page when the hold ends, and it returns in full each pa
 - Example: Aiko pays at 10:20 for a hold that ended at 10:15, and Ken booked the last seat at 10:16.
   - Aiko has paid and has no tour.
 - A tourist can pay twice, for example from two browser tabs.
-- Today a payment with no matching `Payments::Charge` makes the provider event fail, and the money stays on the account of the provider company with no record and no return.
+- Today a payment with no matching `Payments::Charge` makes the provider event fail.
+  - The money stays on the account of the provider company, with no record and no return.
 
 ### What changes with it \{#late-and-double-payment-changes\}
 
