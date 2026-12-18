@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-12-08
+last_reviewed: 2026-12-19
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -22,6 +22,8 @@ last_reviewed: 2026-12-08
 - Red Cab emails the tourist about money that goes back, and the Owners about the setup and the bill.
 - The provider portal shows the Stripe state and the rate to Owner and Staff.
 - Red Cab returns a payment at once when it cannot make a booking from it.
+- A payment retry sends the same Stripe parameters, so Stripe returns the first payment page.
+- A payment page ends with its hold, and a late or double payment goes back in full.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -42,6 +44,8 @@ The principal developer approved D18 on 2026-12-06.
 The principal developer approved D19 on 2026-12-08.
 
 The principal developer approved D20 on 2026-12-11.
+
+The principal developer approved D21 and D22 on 2026-12-18.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -464,7 +468,7 @@ The payment start action gives one `code` for each of five failures.
 | --- | --- | --- | --- |
 | `payment_already_paid` | 409 | A `Payments::Charge` with `status: "succeeded"` exists for the checkout session. | Open the booking. Nothing is left to pay. |
 | `payment_in_progress` | 409 | Stripe has the payment, and Red Cab waits for the Stripe event `checkout.session.completed`. | Wait, then check the booking. |
-| `payment_preparing` | 409 | Another request makes the payment page at this moment. | Wait a few seconds, then try again. |
+| `payment_preparing` | 409 | Another request with the same idempotency key still makes the payment page. Only a wait can help. | Wait a few seconds, then try again. |
 | `payment_session_expired` | 422 | The Stripe payment page has ended. | Choose the tour time again. |
 | `payment_refused` | 422 | Stripe refused the payment request. | Check the booking, then try again. |
 
@@ -742,6 +746,7 @@ Red Cab returns the full payment at once when it cannot make a booking from it.
 - The money comes back from the Stripe account of the provider company.
 - The tourist gets the email "Payment returned" ([D18](#money-emails)).
 - This is the one exception to [D5 — The provider owns the cancellation policy](#cancellation-policy-owner).
+- [D22](#late-and-double-payment) says when Red Cab ends the page and how it finds a payment with no charge.
 
 ### Why \{#return-payment-without-booking-why\}
 
@@ -753,6 +758,108 @@ Red Cab returns the full payment at once when it cannot make a booking from it.
 | Option | Why not chosen |
 | --- | --- |
 | The provider company decides the refund | No booking exists, so the provider company has nothing to decide. |
+
+## D21 — A payment retry sends the same Stripe parameters (2026-12-18) \{#payment-retry-same-parameters\}
+
+A repeated payment start for one checkout session sends Stripe the same parameters, so Stripe returns the first payment page.
+
+- The idempotency key stays `payment:<checkout session uuid>` for the whole checkout session.
+- The payment page ends at `Bookings::CheckoutSession.expires_at` plus 33 minutes.
+  - The manager `Payments::Charges::TouristsCreateManager` works out this time and passes it to the adapter.
+  - The adapter does not read the clock.
+- After Stripe answers, the manager reads the payment page again.
+  - A repeat returns the first answer, and that answer says the page is open.
+  - A page that is paid or ended gives `payment_in_progress` or `payment_session_expired`, and nobody gets its address.
+- Stripe refuses a key that comes back with other parameters.
+  - The adapter gives the reason `parameters_changed`.
+  - The answer is a 500 error, the system makes no second payment page, and Sentry gets the error.
+- Stripe answers a key that another call still uses with the code `idempotency_key_in_use` and the status 409.
+  - The Stripe library raises `Stripe::APIError` for this answer.
+  - The adapter gives the reason `payment_preparing` ([D14](#payment-error-codes)).
+- The Stripe client waits 3 seconds to connect and 10 seconds to read.
+  - It tries a failed call 1 more time.
+  - A payment start makes 2 Stripe calls, so the worst case is 53 seconds.
+  - The gateway in front of the API waits 60 seconds.
+- Replaces two rules of the spec `api-357-direct-charge` (decisions 10 and 15).
+  - A repeated call reads the open page and never calls `initiate_payment` again.
+  - A stable `expires_at` is not allowed.
+
+### Why \{#payment-retry-same-parameters-why\}
+
+- Stripe can make the payment page while Red Cab saves no charge.
+  - This happens when the answer is lost or the server stops.
+- The old retry sent a new `expires_at` with the same key, so Stripe refused it.
+- The tourist then got `payment_preparing` on every retry until the hold ended, because nothing was working and nothing could finish.
+- The sandbox showed three facts on 2026-12-18.
+  - The same key with another `expires_at` gives the error type `idempotency_error`.
+  - The same key with the same parameters gives the same session id, address and `expires_at`.
+  - Two calls at the same moment give one `idempotency_key_in_use` error.
+
+### What changes with it \{#payment-retry-same-parameters-changes\}
+
+- The adapter contract `initiate_payment` takes `expires_at:`.
+- `FakeProvider` refuses a repeated key with other parameters, as Stripe does.
+- The payment page stays open until 33 minutes after the hold ends.
+  - [D22](#late-and-double-payment) closes it at the hold end.
+- If the address of the web changes during a deploy, `return_url` changes.
+  - The retry then gives a 500 error until Stripe ends the key, after 24 hours.
+- A payment page that Stripe made and Red Cab did not save is still possible.
+  - A paid page with no charge needs the handler of [D22](#late-and-double-payment).
+
+### Options we did not choose \{#payment-retry-same-parameters-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| A new key when the key does not match | Each retry can leave a payment page that Red Cab does not track, and a payment on it has no charge. |
+| Save the charge before the Stripe call | It needs a new charge state and a migration. It stays a possible follow-up. |
+| Search Stripe for the old page | Stripe cannot filter Checkout Sessions by `client_reference_id`. |
+| Tell the tourist to wait | Nothing is working, so a wait cannot help. |
+
+## D22 — A payment page ends with its hold, and a late or double payment goes back (2026-12-18) \{#late-and-double-payment\}
+
+Red Cab ends a payment page with its hold and returns each late or double payment in full.
+
+- Red Cab ends the Stripe payment page at the hold end with the Stripe call that expires a Checkout Session.
+  - Stripe then sends the event `checkout.session.expired`, and Red Cab already handles it.
+- A late payment cannot become a booking when the checkout session has expired or another tourist holds the slot.
+  - Red Cab returns it in full at once, as [D20](#return-payment-without-booking) says.
+  - Red Cab does not accept a late payment, even when the slot is free.
+- A second payment for one checkout session keeps the first payment.
+  - Red Cab returns each extra payment in full at once.
+  - The tourist gets the email "Payment returned" ([D18](#money-emails)).
+- A paid page that has no `Payments::Charge` is found with the `client_reference_id` of the event `checkout.session.completed`.
+  - The `client_reference_id` is the uuid of the checkout session.
+- The team portal lists every unmatched payment and every double payment with its state.
+  - A team admin can watch them there.
+- Red Cab returns the money by itself, and the team does not start the return.
+- Red Cab builds `StripeProvider#refund` first, because each rule above needs it.
+
+### Why \{#late-and-double-payment-why\}
+
+- Stripe keeps a payment page open for at least 30 minutes, and the hold lasts 15 minutes.
+  - A tourist can pay for a slot that went back on sale.
+- Example: Aiko pays at 10:20 for a hold that ended at 10:15, and Ken booked the last seat at 10:16.
+  - Aiko has paid and has no tour.
+- A tourist can pay twice, for example from two browser tabs.
+- Today a payment with no matching `Payments::Charge` makes the provider event fail.
+  - The money stays on the account of the provider company, with no record and no return.
+
+### What changes with it \{#late-and-double-payment-changes\}
+
+- The work comes in two pull requests.
+  - Pull request 2 builds the handler for an unmatched payment, `StripeProvider#refund` and the team list.
+  - Pull request 3 ends the page at the hold end and sets the rule for a late payment.
+- `payment_succeeded` must reach the replay of failed provider events, or the team must see it, so no payment is lost.
+- The cost of the returned payment and the Stripe fee need an answer in [Open questions](#open-forks).
+
+### Options we did not choose \{#late-and-double-payment-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Keep the page open and return the late payment | The tourist sees a charge and a return, and support has more work. |
+| Hold the slot while a page is open | The slot stays blocked for up to 30 minutes, and the provider loses sales. |
+| Accept a late payment when the slot is free | The rule for a free slot is not defined, and a provider may get a booking it did not expect. |
+| The team reviews each double payment before the return | Most double payments need no decision, and a wait leaves the tourist with no money. |
 
 ## Open questions \{#open-forks\}
 
@@ -787,3 +894,8 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
 | Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
+| Who pays the Stripe fee on a late or double payment that Red Cab returns? | Ask Stripe whether it returns the fee in Japan. Until then, the Stripe account of the provider company pays it. | Pull request 2 |
+| Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2 |
+| A payment has no `Payments::Charge` and its hold is still live. Does Red Cab accept it or return it? | Accept it when the hold is live and the checkout session has no other succeeded payment. Return it in every other case. | Pull request 2 |
+| Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2 |
+| Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |

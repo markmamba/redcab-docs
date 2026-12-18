@@ -77,7 +77,7 @@ Read these before design, and do not invent behavior that contradicts them.
 | Fee field | The create params have `payment_intent_data.application_fee_amount`. This spec never sets it. |
 | Session lifetime | Stripe sets a minimum of 30 minutes. `Bookings::CheckoutSession::HOLD_DURATION` is 15 minutes. |
 | PaymentIntent | The sandbox spike showed that the PaymentIntent exists after the tourist pays. So the session id is the only id that is known at creation. |
-| Retry | A repeat call with the same idempotency key needs the same parameters, and `expires_at` changes on each call. So the manager reads the open session with `lookup_payment_handoff` and does not call `initiate_payment` again. |
+| Retry | A repeat call with the same idempotency key needs the same parameters, and `expires_at` changes on each call. So the manager reads the open session with `lookup_payment_handoff` and does not call `initiate_payment` again. [Payments D21](/docs/30-49-domains/payments/payments-decisions/#payment-retry-same-parameters) replaced this rule: the manager now sends a fixed `expires_at`. |
 
 ## What the sandbox run showed
 
@@ -113,7 +113,7 @@ The principal developer ran the payment on 2026-11-29 in the sandbox "RedCab Mar
 | 12 | `TouristsCreateManager` reads the payment page for a repeated request after its transaction ends. | Read it inside the transaction. | The transaction holds a lock on the checkout session, and a network call must not run under that lock. |
 | 13 | The adapter puts `account_ref` in `event_data`. `PaymentSucceededManager` and `PaymentFailedManager` check it with `EventAccountValidator` against the merchant account of the company. | Trust the session id alone. | A payment event must come from the account that sells the checkout session. |
 | 14 | The reconciliation validator rejects an event with no provider amount. | Accept a missing amount. | A guard blocks, and it never passes in silence. |
-| 15 | A repeated idempotency key with other parameters gives the reason `payment_preparing`. The manager first reads the pending charge, and it returns the page of the request that won. If no charge exists, it answers a conflict "Your payment page is being prepared. Please wait a moment and try again." | A stable `expires_at`, the hold end plus 30 minutes. | A stable expiry makes a tourist able to pay 30 minutes after the seat hold ended. A short wait is the smaller cost. |
+| 15 | A repeated idempotency key with other parameters gives the reason `payment_preparing`. The manager first reads the pending charge, and it returns the page of the request that won. If no charge exists, it answers a conflict "Your payment page is being prepared. Please wait a moment and try again." | A stable `expires_at`, the hold end plus 30 minutes. | A stable expiry makes a tourist able to pay 30 minutes after the seat hold ended. A short wait is the smaller cost. [Payments D21](/docs/30-49-domains/payments/payments-decisions/#payment-retry-same-parameters) replaced this decision. A stable expiry is now the rule, and [Payments D22](/docs/30-49-domains/payments/payments-decisions/#late-and-double-payment) ends the page at the hold end. |
 | 16 | A Stripe event must name its account, and `EventAccountValidator` rejects a Stripe event with no `account_ref`. | Skip the check when the name is missing. | The check must not depend on the adapter. |
 | 17 | `PaymentFailedManager` ignores an event for a page with no charge. | Raise an error. | A page can end with no charge row, no money moved, and a failed event only adds noise. |
 | 18 | `StripeProvider#initiate_payment` refuses a currency that is not JPY, and an unknown session status in the lookup raises. | Trust the caller. | Stripe reads `unit_amount` in the smallest currency unit, and an unknown status must not start a second payment. |
@@ -146,7 +146,7 @@ The existing routes stay as they are, and the second route receives the Stripe e
 | `metadata.checkout_session_uuid` | `payment_reference` |
 | `payment_intent_data.metadata.checkout_session_uuid` | `payment_reference` |
 | `success_url` and `cancel_url` | `return_url` |
-| `expires_at` | 30 minutes after now, as a Unix time |
+| `expires_at` | The hold end plus 33 minutes, as a Unix time ([Payments D21](/docs/30-49-domains/payments/payments-decisions/#payment-retry-same-parameters)) |
 
 - The request has no `application_fee_amount`.
 - The answer becomes a `PaymentHandoff`.

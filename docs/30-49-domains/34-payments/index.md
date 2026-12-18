@@ -93,3 +93,5 @@ Each rule has one section in [Payments decisions](./payments-decisions.md#paymen
 | A provider connects an existing Stripe account with Connect OAuth | [existing-account-oauth](./payments-decisions.md#existing-account-oauth) |
 | The grace days start at the first failed charge, and the team overrides follow fixed rules | [unpaid-bill-grace-rules](./payments-decisions.md#unpaid-bill-grace-rules) |
 | Red Cab sends emails about refunds, the provider setup and the bill | [money-emails](./payments-decisions.md#money-emails) |
+| A payment retry sends the same Stripe parameters | [payment-retry-same-parameters](./payments-decisions.md#payment-retry-same-parameters) |
+| A payment page ends with its hold, and a late or double payment goes back | [late-and-double-payment](./payments-decisions.md#late-and-double-payment) |
