@@ -891,8 +891,11 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - The team list shows each older failed event.
 - The provider refund events and the dispute events of a payment with no booking must not fail.
 - Stripe keeps its fee when Red Cab returns a payment.
-  - A sandbox check in Japan on 2026-12-20 showed this. The return gave back 1,000 yen with a fee of 0. Stripe kept the fee of the first charge (40 yen).
-  - The Stripe account of the provider company pays that fee. Red Cab pays no part of it.
+  - A sandbox check in Japan on 2026-12-20 showed this.
+  - The return gave back 1,000 yen with a fee of 0.
+  - Stripe kept the fee of the first charge (40 yen).
+  - The Stripe account of the provider company pays that fee.
+  - Red Cab pays no part of it.
 
 ### Options we did not choose \{#late-and-double-payment-options\}
 

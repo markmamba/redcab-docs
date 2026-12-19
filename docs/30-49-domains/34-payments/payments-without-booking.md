@@ -93,8 +93,11 @@ A tourist can pay and get no booking, and nobody returns the money.
 - The money comes back from the Stripe account of the provider company.
 - A returned payment has no booking, so the monthly bill counts nothing for it.
 - Stripe keeps its processing fee on a return.
-  - A sandbox check in Japan on 2026-12-20 showed this. The return gave back 1,000 yen with a fee of 0. Stripe kept the fee of the first charge (40 yen).
-  - The provider company account pays that fee. Red Cab pays no part of it.
+  - A sandbox check in Japan on 2026-12-20 showed this.
+  - The return gave back 1,000 yen with a fee of 0.
+  - Stripe kept the fee of the first charge (40 yen).
+  - The provider company account pays that fee.
+  - Red Cab pays no part of it.
 
 ## Direction
 
