@@ -853,8 +853,27 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
 - A provider company may refund a payment in its Stripe dashboard before Red Cab does.
   - A full refund marks the case as returned.
   - A partial refund stays on the list for the team.
+- A case has one of five states: returning, returned, return failed, disputed and needs review.
+  - A case is returned only when Stripe says that the refund succeeded.
+  - A refund that still waits for Stripe keeps the case in the state "returning".
 - An open dispute stops the return.
   - The case shows the state "disputed" until the dispute closes.
+  - A dispute that closes in favor of the provider company sends the case back to "returning".
+  - A dispute that Red Cab loses puts the case in "needs review", because the bank took the money.
+- A case in "returning" that Stripe does not confirm for 3 days becomes "return failed".
+  - The 3 days start again when a dispute ends.
+  - A case in "disputed" has no time limit, because a dispute can last for weeks.
+  - Red Cab sends one error report to the developers when a case becomes "return failed".
+- One job retries every return that has not ended.
+  - The job runs every 10 minutes.
+  - It takes a case that nothing changed for 5 minutes.
+  - It never sends a return again when the case already has a refund id.
+- A case with no known checkout session stays in "needs review".
+  - Red Cab cannot know the tourist, so it sends no email.
+  - The team ends such a case in Stripe.
+- A return goes to the Stripe account that took the payment.
+  - Red Cab saves that account on the charge when the payment succeeds.
+  - A later change of the merchant account of the provider company does not change it.
 - The team portal lists every return with its state.
   - It lists late, double and unmatched payments.
   - It also lists the returns that [D20](#return-payment-without-booking) makes when the pickup place check fails.
@@ -888,7 +907,7 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - So Red Cab looks for an existing refund of the PaymentIntent before it calls Stripe.
 - A replay of `payment_succeeded` must run the return.
   - The replay sweep replays only events that Red Cab created after the deploy of pull request 2a.
-  - The team list shows each older failed event.
+  - Production has no older failed event, so the team list does not show failed events.
 - The provider refund events and the dispute events of a payment with no booking must not fail.
 - Stripe keeps its fee when Red Cab returns a payment.
   - A sandbox check in Japan on 2026-12-20 showed this.
@@ -941,6 +960,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
 | Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
+| Does Red Cab expire the old payment page when a retry makes a new page? | Yes. Then a tourist cannot pay twice from two pages, and the return of a double payment stays only as a safety net. | Pull request 3 |
 | Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2a |
 | Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2b |
 | Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |

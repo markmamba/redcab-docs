@@ -111,10 +111,12 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 - Red Cab finds an unmatched payment with the checkout session id in the PaymentIntent metadata.
   - A payment with no proof ends as an unused event.
 - Red Cab keeps a record of every return case.
+  - The state of a case changes only under a lock on its row, so two jobs never write at once.
+  - A case with an unknown checkout session stays in "needs review" for the team.
 - The team portal has a read-only list "Payments to check", with the columns in the table below.
 - Red Cab sends an error report to the developers for each return that fails.
 - The replay of failed events replays only events that Red Cab created after the deploy.
-  - The team list shows each older failed event.
+  - Production has no older failed event, so the team list does not show failed events.
 
 | Column | What it shows |
 | --- | --- |
@@ -122,7 +124,7 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 | Tourist and provider company | Who paid, and who owns the tour. An unknown checkout session shows no tourist. |
 | Amount | The payment in yen. |
 | Kind | Late, double, unmatched or check failed. |
-| Return state | Returning, Returned, Return failed or Disputed. |
+| Return state | Returning, Returned, Return failed, Disputed or Needs review. |
 
 ### Worked example: Aiko, after the change
 
@@ -155,7 +157,6 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 ## Out of scope
 
 - The change that ends the payment page at the hold end, in pull request 3.
-- The lost dispute rule.
 - A partial return that Red Cab starts.
 - Two checkout sessions of one tourist.
 - A change to the tourist payment page of the web.
