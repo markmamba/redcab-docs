@@ -890,7 +890,12 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - The replay sweep replays only events that Red Cab created after the deploy of pull request 2a.
   - The team list shows each older failed event.
 - The provider refund events and the dispute events of a payment with no booking must not fail.
-- The cost of the returned payment and the Stripe fee need an answer in [Open questions](#open-forks).
+- Stripe keeps its fee when Red Cab returns a payment.
+  - A sandbox check in Japan on 2026-12-20 showed this.
+  - The return gave back 1,000 yen with a fee of 0.
+  - Stripe kept the fee of the first charge (40 yen).
+  - The Stripe account of the provider company pays that fee.
+  - Red Cab pays no part of it.
 
 ### Options we did not choose \{#late-and-double-payment-options\}
 
@@ -936,7 +941,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
 | Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
-| Who pays the Stripe fee on a late or double payment that Red Cab returns? | Ask Stripe whether it returns the fee in Japan. Until then, the Stripe account of the provider company pays it. | Pull request 2a |
 | Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2a |
 | Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2b |
 | Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |

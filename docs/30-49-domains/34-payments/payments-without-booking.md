@@ -92,8 +92,12 @@ A tourist can pay and get no booking, and nobody returns the money.
 - The sum of the returns of one payment never passes the amount that was paid.
 - The money comes back from the Stripe account of the provider company.
 - A returned payment has no booking, so the monthly bill counts nothing for it.
-- Stripe may keep its processing fee on a return.
-  - The provider company account pays that fee until Stripe confirms the rule for Japan (proposed, not agreed).
+- Stripe keeps its processing fee on a return.
+  - A sandbox check in Japan on 2026-12-20 showed this.
+  - The return gave back 1,000 yen with a fee of 0.
+  - Stripe kept the fee of the first charge (40 yen).
+  - The provider company account pays that fee.
+  - Red Cab pays no part of it.
 
 ## Direction
 
@@ -160,7 +164,6 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 
 | Question | Who answers | Status |
 | --- | --- | --- |
-| Who pays the Stripe fee on a returned payment? | Owner, after Stripe confirms | Proposed, not agreed: the provider company account pays it. |
 | Does a person review a double payment above an amount? | Owner | Proposed, not agreed: no, the return is automatic. |
 | Which channel alerts the team about each case? | Owner | Proposed, not agreed: the list and the error report. An email may follow later. |
 | Must the replay of failed events be on before pull request 2a ships? | Owner | Proposed, not agreed: yes. |
