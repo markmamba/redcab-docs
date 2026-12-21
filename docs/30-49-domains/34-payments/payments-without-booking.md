@@ -127,7 +127,7 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 | Column | What it shows |
 | --- | --- |
 | Time | When the payment arrived. |
-| Tourist and provider company | Who paid, and who owns the tour. An unknown checkout session shows no tourist. |
+| Provider company | The company that owns the tour. An unknown checkout session shows no company. The list shows no name and no email of the tourist. |
 | Amount | The payment in yen. |
 | Kind | Late, double, unmatched or check failed. |
 | Return state | Returning, Returned, Return failed, Disputed or Needs review. |
@@ -137,7 +137,7 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 1. Aiko pays 12,000 yen at 10:20 on her open page.
 2. The hold ended at 10:15.
 3. Red Cab sees that no booking is possible, and starts a return of 12,000 yen.
-4. The list "Payments to check" shows a row: Aiko, 12,000 yen, late, Returning.
+4. The list "Payments to check" shows a row: the provider company, 12,000 yen, late, Returning.
 5. Stripe confirms the return.
 6. The row says Returned.
 7. Aiko gets the email "Payment returned".
