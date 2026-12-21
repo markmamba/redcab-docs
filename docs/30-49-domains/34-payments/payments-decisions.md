@@ -861,8 +861,13 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - A payment with an unknown checkout session has no email and no payer name on the list.
   - A case that failed the proof sends no email.
 - A provider company may refund a payment in its Stripe dashboard before Red Cab does.
-  - A full refund marks the case as returned.
-  - A partial refund stays on the list for the team.
+  - Red Cab adds up all refunds of the payment. Each refund counts once.
+  - When the total equals the payment, the case is returned.
+  - When the total is less than the payment, the case stays on the list for the team.
+  - Two refunds of 600 yen and 400 yen on a payment of 1,000 yen return the case.
+- Production does not start without the setting `PAYMENT_SUCCEEDED_REPLAY_FROM`.
+  - The setting is an ISO 8601 time. It is the deploy time of this rule.
+  - Without it, a failed `payment_succeeded` event stays failed, and nobody sees it.
 - A case has one of five states: returning, returned, return failed, disputed and needs review.
   - A case is returned only when Stripe says that the refund succeeded.
   - A refund that still waits for Stripe keeps the case in the state "returning".
