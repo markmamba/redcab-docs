@@ -863,7 +863,8 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
 - Red Cab never returns a payment that has a booking.
 - The tourist gets the email "Payment returned" for each return ([D18](#money-emails)).
   - The email goes to the payer of a known checkout session that passed the proof.
-  - A payment with an unknown checkout session has no email and no payer name on the list.
+  - A payment with an unknown checkout session has no payer, so it sends no email.
+  - The team list shows no name and no email of the tourist.
   - A case that failed the proof sends no email.
 - A provider company may refund a payment in its Stripe dashboard before Red Cab does.
   - Red Cab adds up all refunds of the payment.
