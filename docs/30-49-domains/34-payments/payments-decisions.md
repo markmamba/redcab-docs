@@ -842,19 +842,64 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - An unmatched payment is a Red Cab payment that has no `Payments::Charge`.
   - Red Cab never accepts an unmatched payment, even when the hold is still live.
 - A payment is a Red Cab payment only with proof.
-  - The proof is the PaymentIntent metadata `checkout_session_uuid`.
-  - The connected account, the amount and the currency of the payment must match the checkout session.
-  - A payment with no proof is not a Red Cab payment.
-  - Red Cab ends its event as unused and saves no case.
+  - Red Cab writes the checkout session uuid into the metadata of each Checkout Session and PaymentIntent that it creates.
+  - The signed Stripe event names the checkout session uuid, and that uuid picks the checkout session.
+  - The PaymentIntent must come from the Red Cab platform application of Stripe.
+  - The connected account must be the Stripe account of the provider company.
+  - The amount must match the checkout session, and the currency must be yen.
+  - A PaymentIntent that holds a checkout session uuid must hold the same uuid.
+  - An event with no uuid ends as an unused event and saves no case.
+  - An event of a payment that is not in yen also ends as an unused event.
+  - A payment that names a known session but fails a check is not returned.
+  - Red Cab saves such a payment as a case in the state "needs review".
+  - Red Cab sends one error report to the developers for that case.
+  - A refund of that case in Stripe marks it returned.
+  - That case sends no email, because the payer of the session may not have paid.
 - Red Cab never returns a payment that has a booking.
 - The tourist gets the email "Payment returned" for each return ([D18](#money-emails)).
-  - The email goes to the payer of a known checkout session only.
+  - The email goes to the payer of a known checkout session that passed the proof.
   - A payment with an unknown checkout session has no email and no payer name on the list.
+  - A case that failed the proof sends no email.
 - A provider company may refund a payment in its Stripe dashboard before Red Cab does.
-  - A full refund marks the case as returned.
-  - A partial refund stays on the list for the team.
+  - Red Cab adds up all refunds of the payment.
+  - Each refund counts once in the total.
+  - When the total equals the payment, the case is returned.
+  - When the total is less than the payment, the case stays on the list for the team.
+  - Two refunds of 600 yen and 400 yen on a payment of 1,000 yen return the case.
+- Production does not start without the setting `PAYMENT_SUCCEEDED_REPLAY_FROM`.
+  - The setting is an ISO 8601 time.
+  - The setting holds the deploy time of this rule.
+  - Without it, a failed `payment_succeeded` event stays failed, and nobody sees it.
+- A case has one of five states: returning, returned, return failed, disputed and needs review.
+  - A case is returned only when Stripe says that the refund succeeded.
+  - A refund that still waits for Stripe keeps the case in the state "returning".
 - An open dispute stops the return.
   - The case shows the state "disputed" until the dispute closes.
+  - A dispute that does not end in a loss sends the case back to "returning".
+  - A dispute that ends in a loss puts the case in "needs review", because the bank took the money.
+- A case in "returning" that Stripe does not confirm for 3 days becomes "return failed".
+  - The 3 days start again when a dispute ends.
+  - A case in "disputed" has no time limit, because a dispute can last for weeks.
+  - A case in "disputed" stays there while Stripe refuses the return for a dispute.
+  - The case also leaves "disputed" when Stripe accepts a new call.
+  - The 3 days start again after that call.
+  - Red Cab sends one error report to the developers when a case becomes "return failed".
+  - Red Cab checks the refund at Stripe before it fails a case that has a refund id.
+  - Red Cab marks the case returned when Stripe says that the refund succeeded.
+- One job retries every return that has not ended.
+  - The job runs every 10 minutes.
+  - It takes a case that nothing changed for 5 minutes.
+  - It never sends a return again when the case already has a refund id.
+- A case with no known checkout session stays in "needs review".
+  - Red Cab cannot know the tourist, so it sends no email.
+  - The team refunds such a payment in Stripe.
+  - A full refund event then marks the case as returned.
+- Red Cab never ends the checkout session of an unmatched payment.
+  - A payment of the same session can still arrive on time.
+  - The hold ends by itself.
+- A return goes to the Stripe account that took the payment.
+  - Red Cab saves that account on the charge when the payment succeeds.
+  - A later change of the merchant account of the provider company does not change it.
 - The team portal lists every return with its state.
   - It lists late, double and unmatched payments.
   - It also lists the returns that [D20](#return-payment-without-booking) makes when the pickup place check fails.
@@ -882,13 +927,13 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - Pull request 2b adds the table for return cases, the unmatched payment and the team list.
   - Pull request 3 ends the page at the hold end.
 - Every return of one payment uses one Stripe idempotency key: `return:<PaymentIntent id>`.
-  - When the payment has no PaymentIntent id, the key uses the `cs_` id of the payment page.
+  - A payment event with no PaymentIntent id fails, and nobody returns that payment.
   - Every parameter of the call is stable, so a repeat gets the same refund.
   - Stripe ends a key after 24 hours.
   - So Red Cab looks for an existing refund of the PaymentIntent before it calls Stripe.
 - A replay of `payment_succeeded` must run the return.
   - The replay sweep replays only events that Red Cab created after the deploy of pull request 2a.
-  - The team list shows each older failed event.
+  - Production has no older failed event, so the team list does not show failed events.
 - The provider refund events and the dispute events of a payment with no booking must not fail.
 - Stripe keeps its fee when Red Cab returns a payment.
   - A sandbox check in Japan on 2026-12-20 showed this.
@@ -941,6 +986,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
 | Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
+| Does Red Cab expire the old payment page when a retry makes a new page? | Yes. Then a tourist cannot pay twice from two pages, and the return of a double payment stays only as a safety net. | Pull request 3 |
 | Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2a |
-| Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2b |
+| Which channel alerts the team about an unmatched payment? | The team list. Sentry gets a report only for a failed proof, a failed return and a failed refund. The owner decides if a person also gets an email. | Pull request 2b |
 | Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |
