@@ -21,7 +21,7 @@ Red Cab returns each payment that cannot become a booking, and a team admin sees
 | Late payment | A payment that the tourist made after the hold ended. Red Cab uses the time that Stripe gives for the payment, not the time when Red Cab processes it. |
 | Double payment | A second payment for the same tour choice. |
 | Unmatched payment | A Red Cab payment that has no saved payment in Red Cab. |
-| Proof of a Red Cab payment | The checkout session id in the PaymentIntent metadata. The account, the amount and the currency must match the checkout session. |
+| Proof of a Red Cab payment | The checkout session uuid in the signed event. The PaymentIntent must come from the Red Cab platform. The account, the amount and the yen currency must match the checkout session. |
 | Return case | One saved record of a payment that Red Cab returns, with the state of its return. |
 | Return | Red Cab gives the full amount back to the tourist from the Stripe account of the provider company. |
 | Team admin | A Red Cab staff member who signs in to the team portal. |
@@ -75,7 +75,9 @@ A tourist can pay and get no booking, and nobody returns the money.
 | Red Cab does not accept a late payment, even when the slot is free. | US-4 | Ken did not book. The slot is free at 10:20, and Red Cab still returns Aiko's payment. |
 | A double payment keeps the first payment and returns each extra payment in full. | US-1 | Aiko pays in two browser tabs. Red Cab keeps one payment of 12,000 yen and returns the other. |
 | An unmatched payment is returned in full, even when the hold is live. | US-1 | Red Cab lost its saved payment, and Aiko pays at 10:10. Red Cab returns the payment. |
-| A payment with no proof of a Red Cab payment is not returned and not listed. | US-4 | A provider company takes a payment for its own shop. Red Cab does nothing with it. |
+| A payment with no checkout session uuid is not returned and not listed. | US-4 | A provider company takes a payment for its own shop. Red Cab does nothing with it. |
+| A payment that names a known session but fails a proof check is listed as "Needs review" and not returned. | US-3 | The amount of a payment is not the amount of the session. A team admin checks it, and no email goes out. |
+| Red Cab does not end the checkout session of an unmatched payment. | US-4 | A payment without a charge arrives while the hold is live. The hold ends by itself, and a payment of the same session can still arrive on time. |
 | Red Cab never returns a payment that has a booking. | US-4 | A confirmed booking keeps its payment, and a replayed event cannot change that. |
 | The return starts by itself at every amount, and no person approves it (proposed, not agreed). | always | A return of 250,000 yen starts at once, as a return of 12,000 yen does. |
 | The tourist gets the email "Payment returned" for each return of a known checkout session. | US-2 | Aiko gets the email when her 12,000 yen return succeeds. |
@@ -105,16 +107,20 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 
 - Red Cab can send a return to Stripe.
   - Each return of one payment uses the same key: `return:<PaymentIntent id>`.
-  - When the payment has no PaymentIntent id, the key uses the id of the payment page.
   - Every parameter is stable, so Stripe never returns the same payment twice.
   - Red Cab looks for an existing refund of the PaymentIntent before it calls Stripe.
-- Red Cab finds an unmatched payment with the checkout session id in the PaymentIntent metadata.
-  - A payment with no proof ends as an unused event.
+- Red Cab finds an unmatched payment with the checkout session uuid in the signed Stripe event.
+  - An event with no uuid ends as an unused event.
+  - A payment that fails a proof check becomes a case in "needs review", and the developers get an error report.
 - Red Cab keeps a record of every return case.
   - The state of a case changes only under a lock on its row, so two jobs never write at once.
   - A case with an unknown checkout session stays in "needs review" for the team.
 - The team portal has a read-only list "Payments to check", with the columns in the table below.
-- Red Cab sends an error report to the developers for each return that fails.
+- Red Cab sends an error report to the developers in three cases.
+  - A return fails.
+  - A Stripe refund fails.
+  - A proof check fails.
+  - A partial refund and a lost dispute only put the case in "needs review", and they send no report.
 - The replay of failed events replays only events that Red Cab created after the deploy.
   - Production has no older failed event, so the team list does not show failed events.
 
