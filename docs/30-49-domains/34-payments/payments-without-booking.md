@@ -172,7 +172,7 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 | Question | Who answers | Status |
 | --- | --- | --- |
 | Does a person review a double payment above an amount? | Owner | Proposed, not agreed: no, the return is automatic. |
-| Which channel alerts the team about each case? | Owner | Proposed, not agreed: the list and the error report. An email may follow later. |
+| Which channel alerts the team about each case? | Owner | Proposed, not agreed: the list. The error report covers only the three cases above. An email may follow later. |
 | Must the replay of failed events be on before pull request 2a ships? | Owner | Proposed, not agreed: yes. |
 
 ## Related decisions

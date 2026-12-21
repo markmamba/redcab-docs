@@ -873,13 +873,13 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - A refund that still waits for Stripe keeps the case in the state "returning".
 - An open dispute stops the return.
   - The case shows the state "disputed" until the dispute closes.
-  - A dispute that closes in favor of the provider company sends the case back to "returning".
-  - A dispute that Red Cab loses puts the case in "needs review", because the bank took the money.
+  - A dispute that does not end in a loss sends the case back to "returning".
+  - A dispute that ends in a loss puts the case in "needs review", because the bank took the money.
 - A case in "returning" that Stripe does not confirm for 3 days becomes "return failed".
   - The 3 days start again when a dispute ends.
   - A case in "disputed" has no time limit, because a dispute can last for weeks.
   - A case in "disputed" stays there while Stripe refuses the return for a dispute.
-  - The case leaves "disputed" only after a call that Stripe accepts, and then the 3 days start again.
+  - The case also leaves "disputed" when Stripe accepts a new call. Then the 3 days start again.
   - Red Cab sends one error report to the developers when a case becomes "return failed".
   - Red Cab checks the refund at Stripe before it fails a case that has a refund id.
   - Red Cab marks the case returned when Stripe says that the refund succeeded.
@@ -985,5 +985,5 @@ The first questions are on the [front door](./index.md#first-questions).
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
 | Does Red Cab expire the old payment page when a retry makes a new page? | Yes. Then a tourist cannot pay twice from two pages, and the return of a double payment stays only as a safety net. | Pull request 3 |
 | Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2a |
-| Which channel alerts the team about an unmatched payment? | The team list and Sentry. The owner decides if a person also gets an email. | Pull request 2b |
+| Which channel alerts the team about an unmatched payment? | The team list. Sentry gets a report only for a failed proof, a failed return and a failed refund. The owner decides if a person also gets an email. | Pull request 2b |
 | Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |
