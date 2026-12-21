@@ -861,12 +861,14 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - A payment with an unknown checkout session has no email and no payer name on the list.
   - A case that failed the proof sends no email.
 - A provider company may refund a payment in its Stripe dashboard before Red Cab does.
-  - Red Cab adds up all refunds of the payment. Each refund counts once.
+  - Red Cab adds up all refunds of the payment.
+  - Each refund counts once in the total.
   - When the total equals the payment, the case is returned.
   - When the total is less than the payment, the case stays on the list for the team.
   - Two refunds of 600 yen and 400 yen on a payment of 1,000 yen return the case.
 - Production does not start without the setting `PAYMENT_SUCCEEDED_REPLAY_FROM`.
-  - The setting is an ISO 8601 time. It is the deploy time of this rule.
+  - The setting is an ISO 8601 time.
+  - The setting holds the deploy time of this rule.
   - Without it, a failed `payment_succeeded` event stays failed, and nobody sees it.
 - A case has one of five states: returning, returned, return failed, disputed and needs review.
   - A case is returned only when Stripe says that the refund succeeded.
@@ -879,7 +881,8 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
   - The 3 days start again when a dispute ends.
   - A case in "disputed" has no time limit, because a dispute can last for weeks.
   - A case in "disputed" stays there while Stripe refuses the return for a dispute.
-  - The case also leaves "disputed" when Stripe accepts a new call. Then the 3 days start again.
+  - The case also leaves "disputed" when Stripe accepts a new call.
+  - The 3 days start again after that call.
   - Red Cab sends one error report to the developers when a case becomes "return failed".
   - Red Cab checks the refund at Stripe before it fails a case that has a refund id.
   - Red Cab marks the case returned when Stripe says that the refund succeeded.
