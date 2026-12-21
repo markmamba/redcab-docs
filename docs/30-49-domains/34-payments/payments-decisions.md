@@ -511,16 +511,21 @@ The tourist payment accepts a `return_url` only when it is on the origin of the 
 - The address cannot hold userinfo, which is a name or a password before the host.
 - A missing `web_base_url` allows nothing.
 - Production has no default for `web_base_url`, so it never falls back to localhost.
+- The payment start also accepts an optional `cancel_url`.
+- The `cancel_url` follows every rule above, and a bad address gives a validation error on `cancel_url`.
+- A payment start with no `cancel_url` uses the `return_url` in its place.
 
 ### Why \{#payment-return-url-why\}
 
-- The `return_url` becomes the `success_url` and the `cancel_url` of the Stripe Checkout Session.
-- The tourist comes back to that address after the payment page.
+- The `return_url` becomes the `success_url` of the Stripe Checkout Session.
+- The `cancel_url` becomes the `cancel_url` of the session.
+- Stripe sends a tourist to the `cancel_url` when the tourist leaves the payment page without paying.
+- The tourist comes back to one of these addresses after the payment page.
 - A foreign address would send a tourist from the Stripe page to another site.
 
 ### What changes with it \{#payment-return-url-changes\}
 
-- The validator `Payments::Charges::TouristsCreateValidator` checks the origin.
+- The validator `Payments::Charges::TouristsCreateValidator` checks the origin of the `return_url` and the `cancel_url`.
 - The tests of the payment start use `http://localhost:5173`, which is the `web_base_url` of the test environment.
 - A second web host needs a new ruling and a new setting.
 
