@@ -5,12 +5,16 @@ sidebar_position: 3
 description: A tourist sees who sells the tour, then pays that provider company on a Stripe page.
 doc_type: feature-design
 context: payments
-last_reviewed: 2026-12-12
+last_reviewed: 2026-12-24
 ---
 
 A tourist sees who sells the tour, then pays that provider company on a Stripe page.
 
-**Status: Live.**
+**Status: Live, except the Terms of Use step.**
+
+- Checkout cannot finish until the Terms of Use step is built.
+
+- The Terms of Use step is planned in [red-cab-web #180](https://github.com/markmamba/red-cab-web/issues/180).
 
 ## Words used in this doc
 
@@ -55,6 +59,10 @@ A tourist pays without being told who sells the tour.
 | Before paying, the tourist sees the legal name of the provider company. | US-1 | "Taro Bus sells this tour." |
 | Before paying, the tourist reads that Red Cab is not a party to the contract. | US-1 | "Red Cab is not a party to this contract." |
 | The tourist must accept the cancellation policy before paying. | US-1 | Hana ticks the box. |
+| The tourist must accept the Terms of Use before paying. | US-1 | Hana ticks a second box. |
+| The tourist can read the Terms of Use before accepting them. | US-1 | Hana opens the page `/terms` from the checkout step. |
+| When the Terms of Use change before checkout starts, the tourist accepts the new text. | US-1 | Hana ticks the box again and keeps her trip details. |
+| A checkout that already started keeps the terms that the tourist accepted. | US-1 | The text changes while Hana is paying, and she can still pay. |
 | The tour time is held for 15 minutes. | US-2 | Hana starts at 09:00, so her time is held until 09:15. |
 | A tourist never pays twice for one booking. | US-2 | Hana selects "Pay now" again and reads that she already paid. |
 | A booking exists only after Stripe confirms the payment. | always | Hana closes the Stripe page without paying, so she has no booking. |
@@ -74,6 +82,9 @@ A tourist pays without being told who sells the tour.
 Checkout shows the seller before payment, and tells the tourist clearly how the payment ended.
 
 - The policy step shows the provider company, the notice, the price and the policy.
+- The policy step also asks the tourist to accept the Terms of Use.
+- The page `/terms` shows the Terms of Use in English and Japanese, on one page.
+  - The text is a marked draft until the final text exists.
 - The tourist pays on the Stripe page and comes back to Red Cab.
 - The page after payment says what happened and what to do next.
 
@@ -114,6 +125,7 @@ Checkout shows the seller before payment, and tells the tourist clearly how the 
 | --- | --- | --- |
 | What is the exact notice text in Japanese and English? | Lawyer | Open |
 | Which name appears on the tourist's card statement? | Principal engineer | Open |
+| What is the final text of the Terms of Use in Japanese and English? | Owner and lawyer | Open |
 
 ## Related decisions
 
