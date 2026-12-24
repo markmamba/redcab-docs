@@ -992,7 +992,7 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which time zone do the provider emails use? | `Asia/Tokyo`, as a setting. | Nothing now |
 | Does a tourist need an email when a refund fails after the refund email? | No. It is a known limit. | Nothing now |
 | Does the paid bill email need tax lines? | No. It shows the amount only, and it is not a tax invoice. Ask the owner and a tax adviser. | Launch |
-| Does Red Cab expire the old payment page when a retry makes a new page? | Yes. Then a tourist cannot pay twice from two pages, and the return of a double payment stays only as a safety net. | Pull request 3 |
+| Must pull request 3, which ends the payment page at the hold end, come before launch? | No. One checkout session has one payment page ([D21](#payment-retry-same-parameters)). The page stays open 33 minutes after the hold ends. A payment in that time is late, and Red Cab returns it in full. | Nothing now |
 | Does a person review a double payment above an amount before the return? | No. The return is automatic at every amount, and the owner may set a limit later. | Pull request 2a |
 | Which channel alerts the team about an unmatched payment? | The team list. Sentry gets a report only for a failed proof, a failed return and a failed refund. The owner decides if a person also gets an email. | Pull request 2b |
 | Does Stripe save a 5xx answer for an idempotency key and repeat it? | Unknown, and the sandbox cannot cause a 5xx. If it does, a retry after a Stripe fault gives the same error until the hold ends. | Nothing now |

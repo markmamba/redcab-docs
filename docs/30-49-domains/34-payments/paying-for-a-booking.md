@@ -5,16 +5,15 @@ sidebar_position: 3
 description: A tourist sees who sells the tour, then pays that provider company on a Stripe page.
 doc_type: feature-design
 context: payments
-last_reviewed: 2026-12-24
+last_reviewed: 2026-12-25
 ---
 
 A tourist sees who sells the tour, then pays that provider company on a Stripe page.
 
-**Status: Live, except the Terms of Use step.**
+**Status: Live.**
 
-- Checkout cannot finish until the Terms of Use step is built.
-
-- The Terms of Use step is planned in [red-cab-web #180](https://github.com/markmamba/red-cab-web/issues/180).
+- The Terms of Use text is a draft.
+- [red-cab-web #249](https://github.com/markmamba/red-cab-web/issues/249) replaces it with the final text before launch.
 
 ## Words used in this doc
 
