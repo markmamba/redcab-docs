@@ -5,12 +5,14 @@ sidebar_position: 5
 description: Red Cab returns each late, double or unmatched payment in full, and a team admin sees every one of them.
 doc_type: feature-design
 context: payments
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-25
 ---
 
 Red Cab returns each payment that cannot become a booking, and a team admin sees every case.
 
-**Status: Planned.**
+**Status: Live, except pull request 3.**
+
+- Pull request 3 ends the payment page at the hold end, and it is not built.
 
 ## Words used in this doc
 
@@ -48,12 +50,11 @@ A tourist can pay and get no booking, and nobody returns the money.
 
 ## Context
 
-- Red Cab returns a payment today only when the pickup place check fails after payment ([Payments D20](./payments-decisions.md#return-payment-without-booking)).
-- Red Cab cannot yet send a return to Stripe.
-  - This part is not built.
-- A late payment with a saved payment makes the provider event fail, and nobody returns the money.
-- A payment that Red Cab does not know makes an internal error, and nobody sees it.
-- A second payment for the same tour choice cannot be saved.
+- Before this change, Red Cab returned a payment only when the pickup place check failed after payment ([Payments D20](./payments-decisions.md#return-payment-without-booking)).
+- Before this change, Red Cab could not send a return to Stripe.
+- A late payment with a saved payment made the provider event fail, and nobody returned the money.
+- A payment that Red Cab did not know made an internal error, and nobody saw it.
+- A second payment for the same tour choice could not be saved.
 - The payment page stays open 33 minutes after the hold ends ([Payments D21](./payments-decisions.md#payment-retry-same-parameters)).
 - A later change ends the payment page at the hold end ([Payments D22](./payments-decisions.md#late-and-double-payment)).
 - The work comes in three pull requests: 2a, 2b and 3.
@@ -131,6 +132,8 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 | Amount | The payment in yen. |
 | Kind | Late, double, unmatched or check failed. |
 | Return state | Returning, Returned, Return failed, Disputed or Needs review. |
+| Reason | Why the return failed or needs a check, in the saved field `failure_reason`. A case with no reason shows a dash. |
+| Stripe | The ids of the payment (`pi_...`), the refund (`re_...`) and the Stripe account (`acct_...`). The refund id shows only when Red Cab saved it. |
 
 ### Worked example: Aiko, after the change
 
