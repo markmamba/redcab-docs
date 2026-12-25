@@ -71,7 +71,9 @@ A provider company gets a confirmed booking that it never agreed to.
 | An owner or a staff member of the provider company can answer a request. | US-4 | The owner is on holiday, so a staff member accepts. |
 | The provider company sets the minimum notice of each listing. | US-3 | Taro Bus asks for 72 hours on a tour. |
 | The minimum notice is never less than 24 hours. | US-3 | Taro Bus cannot set 6 hours. |
+| The minimum notice is never more than 90 days. | US-3 | Taro Bus cannot set 120 days. |
 | A new listing starts with 24 hours for a transfer, and 72 hours for a charter or a tour. | US-3 | A new airport transfer asks for 24 hours. |
+| The notice is checked one time, when the tourist starts the checkout. | US-3 | Taro Bus raises the notice while Hana pays, and Hana can still send her request. |
 | The provider company answers within 48 hours, or 12 hours before the service, whichever comes first. | US-3 | Hana asks 30 hours ahead, so Taro Bus has 18 hours. |
 | The deadline also comes before the next refund step of the cancellation policy. | US-1 | A full refund ends 72 hours before the tour, so a request made 100 hours ahead ends after 28 hours. |
 | When that step leaves too little time, the deadline ignores it, and the tourist reads the refund rule before sending. | US-1 | Hana asks 73 hours ahead and reads that the full refund ends in 1 hour. |
