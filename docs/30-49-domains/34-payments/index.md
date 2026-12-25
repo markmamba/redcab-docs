@@ -95,3 +95,4 @@ Each rule has one section in [Payments decisions](./payments-decisions.md#paymen
 | Red Cab sends emails about refunds, the provider setup and the bill | [money-emails](./payments-decisions.md#money-emails) |
 | A payment retry sends the same Stripe parameters | [payment-retry-same-parameters](./payments-decisions.md#payment-retry-same-parameters) |
 | A payment page ends with its hold, and a late or double payment goes back | [late-and-double-payment](./payments-decisions.md#late-and-double-payment) |
+| A provider company cancels with a full refund | [provider-cancellation](./payments-decisions.md#provider-cancellation) |
