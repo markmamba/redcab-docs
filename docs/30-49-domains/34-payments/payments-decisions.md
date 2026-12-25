@@ -983,6 +983,16 @@ A provider company that cannot deliver a booking refunds it in full, with one ac
 - The provider portal gets its first action that moves money.
 - A lawyer must confirm that this action needs no travel agency registration.
 
+### Error codes \{#provider-cancellation-codes\}
+
+| Code | Status | When it happens | What the owner does |
+| --- | --- | --- | --- |
+| `provider_cancel_refund_pending` | 409 | The refund of the rest still waits. | Wait for Stripe. |
+| `provider_cancel_charge_disputed` | 422 | The bank of the tourist opened a dispute. | Answer the dispute in Stripe first. |
+| `provider_cancel_refund_refused` | 422 | Stripe refused the refund, or Red Cab lost access to the account. | Read the message, then check the Stripe account. |
+| `provider_cancel_refund_unconfirmed` | 422 | Stripe gave no clear answer. | Try again after 5 minutes. |
+| `provider_cancel_stripe_unavailable` | 422 | Red Cab could not read the payment in Stripe. | Try again in a few minutes. |
+
 ### Options we did not choose \{#provider-cancellation-options\}
 
 | Option | Why not chosen |
@@ -1013,7 +1023,6 @@ The first questions are on the [front door](./index.md#first-questions).
 | Which month holds a booking that completes near midnight? | The month of its completion time in its own Service Timezone. | Build |
 | Does Red Cab carry a bill under ¥50 to the next statement itself? | Yes. Stripe charges ¥50 and more, and it keeps a smaller amount as customer balance. | Build |
 | Who holds the live Stripe account of Red Cab? | The owner decides. | Launch |
-| What does a provider cancellation look like for the tourist? | Not designed. The provider refunds in Stripe and the booking shows cancelled. | Launch |
 | Which Latin statement name does a provider use, and does onboarding ask for it? | Yes, ask at onboarding. The default is only the letter `M`. | Build |
 | Does Stripe bill the Climate contribution that the hosted page shows, and can the platform turn it off for a provider? | Ask Stripe. | Launch |
 | Who turns on the payouts of a provider? | The provider, in its Stripe dashboard. Payouts are manual and off at first, and funds arrive after about 4 days. | Launch |
