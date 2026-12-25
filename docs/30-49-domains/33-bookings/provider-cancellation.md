@@ -61,6 +61,7 @@ A tourist whose tour cannot happen has no sure way to get the money back.
 | A driver who never arrives gives a full refund. | US-1 | Nobody comes to the pickup place, so Hana gets ¥20,000. |
 | The provider terms make each full refund a duty of the provider company. | US-1 | Taro Bus accepted this duty before its first sale. |
 | Only an owner of the provider company can cancel and refund. | US-2 | A staff member sees no button. |
+| The owner can use the action on a confirmed booking and on a completed booking. | US-2 | The driver never arrived, and Taro Bus refunds two days later. |
 | The provider company decides when a disaster stops the service. | US-2 | Red Cab declares no disaster. |
 | The provider company picks a reason from a fixed list, and types no text. | US-2 | Taro Bus picks "Weather or disaster". |
 | Red Cab support follows up a missing refund, and the team can suspend the company. | US-3 | Hana writes to support, and support writes to Taro Bus. |
@@ -72,7 +73,9 @@ A tourist whose tour cannot happen has no sure way to get the money back.
 | --- | --- | --- |
 | The refund comes from the Stripe account of the provider company. | US-1 | ¥20,000 leaves the account of Taro Bus. |
 | After an earlier part refund, the action refunds the rest. | US-2 | Taro Bus refunded ¥5,000, so the action refunds ¥15,000. |
-| The booking shows as cancelled only after Stripe confirms the refund. | US-1 | Stripe refuses, so the booking stays confirmed. |
+| The booking changes only after Stripe confirms the refund. | US-1 | Stripe refuses, so the booking stays confirmed. |
+| A confirmed booking then shows as cancelled, and a completed booking as refunded. | US-1 | Hana reads "Refunded" on a tour whose driver never came. |
+| A refund after a sent bill reduces the next bill. | US-2 | Taro Bus paid commission on the tour, so the next bill is lower. |
 | The provider company pays the card fee that Stripe keeps. | US-2 | Taro Bus pays the fee of the ¥20,000 charge. |
 | Red Cab counts no commission for a fully refunded booking. | US-2 | The booking is not on the monthly bill. |
 
@@ -123,7 +126,6 @@ The provider company cancels and refunds with one action, and it stays the one w
 | --- | --- | --- |
 | Is this action allowed for a platform that needs no travel agency registration? | Lawyer | Open |
 | Who writes the provider terms? | Owner and lawyer | Open |
-| Can the owner use the action on a completed booking, for a driver who never arrived? | Principal developer | Proposed, not agreed: yes. |
 
 ## Related decisions
 
