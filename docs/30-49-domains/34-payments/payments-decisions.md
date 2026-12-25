@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-12-19
+last_reviewed: 2026-12-25
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -48,6 +48,8 @@ The principal developer approved D20 on 2026-12-11.
 The principal developer approved D21 and D22 on 2026-12-18.
 
 The principal developer changed D22 on 2026-12-19.
+
+The principal developer approved D23 on 2026-12-25.
 
 The change splits the work into three pull requests.
 
@@ -215,6 +217,7 @@ The provider company sets the cancellation policy of each listing, and the provi
 - Red Cab shows the policy to the tourist before payment.
 - Red Cab copies the policy to the booking, so the tourist can read it later.
 - Red Cab does not calculate, enforce or pay a refund.
+- [D23](#provider-cancellation) adds one refund action for the provider company, and it is not built yet.
 - A Red Cab staff member never edits a refund for a provider.
 
 ### Why \{#cancellation-policy-owner-why\}
@@ -958,6 +961,34 @@ Red Cab ends a payment page with its hold and returns each late, double or unmat
 | Accept an unmatched payment when the hold is live | It needs a second way to make a booking, and the amount cannot be trusted without a charge. |
 | The team reviews each double payment before the return | Most double payments need no decision, and a wait leaves the tourist with no money. |
 | The time of processing decides "late" | A replay can run after the hold ended, and a tourist who paid on time would get a return. |
+
+## D23 — A provider company cancels with a full refund (2026-12-25) \{#provider-cancellation\}
+
+A provider company that cannot deliver a booking refunds it in full, with one action in the provider portal.
+
+- An owner of the provider company starts the action, and Red Cab sends that instruction to Stripe.
+- The provider terms make the full refund a duty of the provider company.
+- Red Cab never refunds a confirmed booking by its own decision.
+- The feature page [Cancellation by the provider company](../33-bookings/provider-cancellation.md) holds the rules.
+- Changes: [D5](#cancellation-policy-owner), where the provider company runs every refund in its own Stripe dashboard.
+
+### Why \{#provider-cancellation-why\}
+
+- A tourist whose tour cannot happen must get the money back.
+- The draft Terms of the owner promise a full refund in these cases.
+- One action cancels and refunds, so the provider company forgets no step.
+
+### What changes with it \{#provider-cancellation-changes\}
+
+- The provider portal gets its first action that moves money.
+- A lawyer must confirm that this action needs no travel agency registration.
+
+### Options we did not choose \{#provider-cancellation-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Keep only the Stripe dashboard | The provider company gets no clear action, and the tourist gets no reason. |
+| Red Cab refunds when the provider company does not | Red Cab would decide refunds. |
 
 ## Open questions \{#open-forks\}
 

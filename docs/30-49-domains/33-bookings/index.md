@@ -54,7 +54,7 @@ Each question has its answer in a ruling, or it is still open.
 | What does the provider do with a confirmed booking? | Not yet decided. The provider can complete a booking, and the system completes it 24 hours after the service ends ([Payments D11](../34-payments/payments-decisions.md#monthly-bill-rules)). |
 | What does a booking keep as its own copy, and what does it read live? | Not yet decided. |
 | Which domain owns the hold on an asset, and when does the hold end? | Not yet decided. |
-| What happens when a tourist or a provider cancels? | A tourist sends a cancellation request. See [D1 — A tourist asks to cancel with a cancellation request](./bookings-decisions.md#cancellation-request). A provider cancellation is not yet decided. |
+| What happens when a tourist or a provider cancels? | A tourist sends a cancellation request. See [D1 — A tourist asks to cancel with a cancellation request](./bookings-decisions.md#cancellation-request). A provider company cancels with a full refund, and this is not built yet. See [Payments D23](../34-payments/payments-decisions.md#provider-cancellation). |
 
 ## Words used in this doc \{#words\}
 
