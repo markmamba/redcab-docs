@@ -267,6 +267,7 @@ Payment confirms a booking when all checks pass.
 - RedCab checks coverage and the hold again just before payment starts.
 - If a check fails after payment succeeds, RedCab reverses the charge and makes no booking.
 - The provider does not accept the booking.
+- [Bookings D7](../33-bookings/bookings-decisions.md#provider-accepts) replaces this entry, and it is not built yet.
 - Why: B2C instant booking already works this way.
 - Replaces: the checkout order before the `BKG-11` amendment.
 

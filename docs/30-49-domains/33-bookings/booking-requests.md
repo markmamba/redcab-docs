@@ -1,0 +1,158 @@
+---
+title: Booking requests
+sidebar_label: Booking requests
+sidebar_position: 6
+description: A tourist requests a tour, and the money is taken only when the provider company accepts.
+doc_type: feature-design
+context: bookings
+last_reviewed: 2026-12-25
+---
+
+A tourist requests a tour, and the money is taken only when the provider company accepts.
+
+**Status: Planned.**
+
+- Today a payment confirms a booking at once.
+
+## TL;DR
+
+- The tourist pays on the Stripe page, and the money is only held on the card.
+- The provider company accepts or declines the request.
+- The money is taken only when the provider company accepts.
+- A decline, a withdrawal or a missed deadline releases the money.
+- The vehicle stays reserved while the request waits.
+
+## Words used in this doc
+
+| Word | Meaning |
+| --- | --- |
+| Tourist | A person who books a tour. |
+| Provider company | The company that sells the tour and takes the money. |
+| Request | A tour choice that waits for the answer of the provider company. |
+| Held money | Money that is reserved on the card of the tourist and not yet taken. |
+| Booking | A request that the provider company accepted and that is paid. |
+| Minimum notice | The shortest time between a request and the start of the service. |
+
+## Problem
+
+A provider company gets a confirmed booking that it never agreed to.
+
+- The provider company may have no driver for that time.
+- The tourist has already paid, so a refusal needs a refund.
+- The two sides then disagree, and nobody has a clear next step.
+- The goal is that no tourist pays before the provider company agrees.
+
+### Worked example: Hana and a busy day
+
+1. Hana books a ¥20,000 tour from Taro Bus for Saturday.
+2. Stripe takes ¥20,000, and the booking is confirmed.
+3. Taro Bus has no driver for Saturday.
+4. Hana must now ask for her money back.
+
+## Context
+
+- The provider company is the seller and makes the contract with the tourist.
+- Red Cab holds no tourist money.
+- Stripe holds money on a card for 7 days or more, which is longer than the answer deadline.
+- The draft Terms of the owner also say that the provider company accepts each request.
+
+## User stories
+
+- US-1: As a tourist, I want to pay only when the tour is accepted, so I need no refund.
+- US-2: As a tourist, I want to withdraw a waiting request, so I can change my plan.
+- US-3: As a provider owner, I want to accept each request, so I only promise what I can do.
+- US-4: As a provider staff member, I want to answer a request, so it does not wait for the owner.
+
+## Rules
+
+| Rule | Applies to | Example |
+| --- | --- | --- |
+| A booking exists only after the provider company accepts and the money is taken. | US-1, US-3 | Hana has no booking while her request waits. |
+| An owner or a staff member of the provider company can answer a request. | US-4 | The owner is on holiday, so a staff member accepts. |
+| The provider company sets the minimum notice of each listing. | US-3 | Taro Bus asks for 72 hours on a tour. |
+| The minimum notice is never less than 24 hours. | US-3 | Taro Bus cannot set 6 hours. |
+| A new listing starts with 24 hours for a transfer, and 72 hours for a charter or a tour. | US-3 | A new airport transfer asks for 24 hours. |
+| The provider company answers within 48 hours, or 12 hours before the service, whichever comes first. | US-3 | Hana asks 30 hours ahead, so Taro Bus has 18 hours. |
+| The deadline also comes before the next refund step of the cancellation policy. | US-1 | A full refund ends 72 hours before the tour, so a request made 100 hours ahead ends after 28 hours. |
+| When that step leaves too little time, the deadline ignores it, and the tourist reads the refund rule before sending. | US-1 | Hana asks 73 hours ahead and reads that the full refund ends in 1 hour. |
+| A request with no answer at the deadline ends, and the held money is released. | US-1 | Taro Bus does not answer, so Hana pays nothing. |
+| The tourist can withdraw free while the request waits. | US-2 | Hana changes her plan before Taro Bus answers. |
+| The vehicle is reserved while the request waits. | US-3 | Ken cannot request the same bus for the same hours. |
+| A tourist has at most 3 waiting requests, and their times do not overlap. | US-3 | Hana cannot hold two buses for one morning. |
+| Every check of the tour must pass before the money is taken. | always | A pickup place outside the coverage stops the acceptance. |
+| A change of price or listing does not stop the acceptance of a waiting request. | US-1 | Taro Bus raises the price, and Hana still pays ¥20,000. |
+| A company with an expired permit cannot accept. | always | Taro Bus lets its permit expire, so it cannot accept. |
+| A suspension ends the waiting requests of the company at once, and the money is released. | always | The team suspends Taro Bus, and Hana pays nothing. |
+| A provider company gives no reason when it declines. | US-3 | Hana reads that Taro Bus declined. |
+| All owners and staff members get the email about a new request. | US-4 | The owner and two staff members get it. |
+| A provider company cannot answer with another time or price. | always | Taro Bus declines, and Hana sends a new request. |
+
+### Money
+
+| Rule | Applies to | Example |
+| --- | --- | --- |
+| The money is held at the request and taken at the acceptance. | US-1 | ¥20,000 is held on Monday and taken on Tuesday. |
+| A declined, withdrawn or ended request costs the tourist nothing. | US-1, US-2 | Taro Bus declines, and ¥20,000 is released. |
+| Money that the provider company takes in its Stripe dashboard counts as acceptance. | US-3 | Taro Bus takes ¥20,000 there, and Hana gets her booking. |
+| If that request is closed or a check fails, Red Cab returns the money. | always | Hana withdrew first, so ¥20,000 goes back. |
+| Red Cab counts no commission for a request that is not accepted. | US-3 | A declined request is not on the monthly bill. |
+
+## Direction
+
+The tourist sends a request, and the provider company decides before any money moves.
+
+- The checkout says that the provider company must accept.
+- The page after payment shows the request, the deadline and a button to withdraw.
+- The provider portal shows waiting requests with the buttons "Accept" and "Decline".
+- Both sides get an email about a new request and about its result.
+
+### Worked example: Hana, after the change
+
+1. Hana asks for the ¥20,000 tour 80 hours ahead.
+2. ¥20,000 is held on her card, and Taro Bus gets an email.
+3. A staff member of Taro Bus sees that no driver is free, and declines.
+4. The held ¥20,000 is released, and Hana gets an email.
+5. Hana has paid nothing and can choose another tour.
+
+### What the tourist sees
+
+| Situation | The page shows |
+| --- | --- |
+| The request waits | The deadline, the held amount and a button to withdraw |
+| The provider company accepted | The confirmed booking |
+| The provider company declined or did not answer | That no money was taken, and a button to choose another tour |
+| The tourist withdrew | That no money was taken |
+| Taking the money failed | That there is no booking, and what to do next |
+
+## Rejected options
+
+| Option | Why it lost |
+| --- | --- |
+| Take the money at once and confirm | The provider company never agrees to the booking. |
+| Take the money at once and refund a decline | The provider company pays the Stripe fee of each decline. |
+| Ask first and send a payment link later | The tourist may never pay, after the provider company said yes. |
+
+## Out of scope
+
+- A switch for a listing that accepts every request at once.
+- An answer with another time or price.
+- Red Cab finding another provider company after a decline.
+- A full refund when the provider company cancels a confirmed booking.
+
+## Open questions
+
+| Question | Who answers | Status |
+| --- | --- | --- |
+| How little time is too little for the provider company to answer before a refund step? | Principal developer | Proposed, not agreed: less than 12 hours. |
+| Can a provider company change its Stripe account while a request waits? | Principal developer | Proposed, not agreed: no. |
+| What happens to a payment made after the 15 minutes of the payment page? | Principal developer | Proposed, not agreed: the money is released, and there is no request. |
+| Do the automatic acts need a travel agency registration? | Lawyer | Open |
+
+## Related decisions
+
+- [Bookings D7 — The provider company accepts each booking](./bookings-decisions.md#provider-accepts)
+- [Catalog D14 — Booking confirmation](../31-catalog/catalog-decisions.md#booking-confirmation), which Bookings D7 replaces
+- [Catalog D25 — Cancellation policy](../31-catalog/catalog-decisions.md#cancellation-policy)
+- [Payments D1 — The provider company is the seller](../34-payments/payments-decisions.md#provider-is-seller)
+- [Payments D5 — The provider owns the cancellation policy](../34-payments/payments-decisions.md#cancellation-policy-owner)
+- [Bookings D1 — A tourist asks to cancel](./bookings-decisions.md#cancellation-request)

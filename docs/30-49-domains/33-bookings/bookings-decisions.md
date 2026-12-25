@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: bookings
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-25
 ---
 
 ## TL;DR \{#bookings-decisions-tldr\}
@@ -18,7 +18,8 @@ last_reviewed: 2026-12-06
 - Bookings keeps one support thread for each booking, and a party reads only its own side of the talk.
 - A booking or support email carries no text that a person wrote, and no contact detail of the other party.
 - A full refund of a confirmed booking cancels it and frees the tour time.
-- This domain has only these six rulings so far, and the rest of the domain is still a draft.
+- A booking will exist only after the provider company accepts, and this is not built yet.
+- This domain has only these seven rulings so far, and the rest of the domain is still a draft.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -33,6 +34,8 @@ The principal developer approved D3 and D4 on 2026-12-05.
 The principal developer approved D5 on 2026-12-06.
 
 The principal developer approved D6 on 2026-12-11.
+
+The principal developer approved D7 on 2026-12-25.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -271,6 +274,38 @@ A full refund of a confirmed booking cancels the booking and frees the tour time
 | Option | Why not chosen |
 | --- | --- |
 | The provider company cancels the booking by hand after the refund | A forgotten step would keep the time blocked. |
+
+## D7 — The provider company accepts each booking (2026-12-25) \{#provider-accepts\}
+
+A booking exists only after the provider company accepts the request, and the money is taken at that moment.
+
+- The money is held on the card when the tourist sends the request.
+- A decline, a withdrawal or a missed deadline releases the money.
+- The feature page [Booking requests](./booking-requests.md) holds the rules.
+- Replaces: [Catalog D14 — Booking confirmation](../31-catalog/catalog-decisions.md#booking-confirmation), which the code still follows.
+
+### Why \{#provider-accepts-why\}
+
+- A payment that confirms at once gives the provider company a booking that it never agreed to.
+- A provider company that concludes its own contract suits a platform that only sells software.
+  - A lawyer has not confirmed this.
+- The draft Terms of the owner say that the provider company accepts each request.
+
+### What changes with it \{#provider-accepts-changes\}
+
+- A waiting request reserves the vehicle for hours, not for 15 minutes.
+- The late payment rules, the booking emails and the cancellation request need an update.
+- A sandbox test on 2026-12-25 showed how long a yen hold lasts.
+  - Visa and JCB hold for 30 days.
+  - American Express holds for 7 days.
+
+### Options we did not choose \{#provider-accepts-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Payment confirms the booking at once | The provider company never agrees to the booking. |
+| Take the money at once and refund a decline | The provider company pays the Stripe fee of each decline. |
+| Send a payment link after the acceptance | The tourist may never pay. |
 
 ## Open questions \{#open-forks\}
 
