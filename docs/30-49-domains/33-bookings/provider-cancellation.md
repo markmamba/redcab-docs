@@ -66,6 +66,11 @@ A tourist whose tour cannot happen has no sure way to get the money back.
 | The provider company picks a reason from a fixed list, and types no text. | US-2 | Taro Bus picks "Weather or disaster". |
 | Red Cab support follows up a missing refund, and the team can suspend the company. | US-3 | Hana writes to support, and support writes to Taro Bus. |
 | Red Cab never starts the refund of a confirmed booking by its own decision. | always | A team admin cannot refund for Taro Bus. |
+| A suspended provider company cannot use the action, and it refunds in Stripe. | US-2 | The suspended owner of Taro Bus refunds in the Stripe dashboard. |
+| Nobody can complete a confirmed booking while its refund waits, and its time stays taken. | US-2 | Staff cannot mark the tour of Hana as delivered. |
+| A completed booking has no time limit for this action. | US-2 | Taro Bus refunds a tour of last month. |
+| When the tourist asked to cancel first, the booking records that the tourist cancelled. | US-2 | Hana asked on Monday, and Taro Bus used the action on Tuesday. |
+| When a confirmed refund later fails, Red Cab support writes to the tourist. | US-3 | The bank of Hana rejects the money, and no automatic email goes out. |
 
 ### Money
 
@@ -102,6 +107,8 @@ The provider company cancels and refunds with one action, and it stays the one w
 | --- | --- |
 | The refund worked | The cancelled booking and the reason |
 | The refund still waits for Stripe | That the refund is in progress |
+| The waiting refund failed | The booking as before, with the action open again |
+| The answer of Stripe was lost | That the owner can try again after 5 minutes |
 | Stripe refused the refund | That no money moved, and what to do next |
 | The bank of the tourist opened a dispute | That the dispute must close first |
 
