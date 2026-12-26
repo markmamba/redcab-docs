@@ -76,7 +76,8 @@ A provider company gets a confirmed booking that it never agreed to.
 | The notice is checked one time, when the tourist starts the checkout. | US-3 | Taro Bus raises the notice while Hana pays, and Hana can still send her request. |
 | The provider company answers within 48 hours, or 12 hours before the service, whichever comes first. | US-3 | Hana asks 30 hours ahead, so Taro Bus has 18 hours. |
 | The deadline also comes before the next refund step of the cancellation policy. | US-1 | A full refund ends 72 hours before the tour, so a request made 100 hours ahead ends after 28 hours. |
-| When that step leaves too little time, the deadline ignores it, and the tourist reads the refund rule before sending. | US-1 | Hana asks 73 hours ahead and reads that the full refund ends in 1 hour. |
+| When that step leaves less than 12 hours to answer, the deadline ignores it, and the tourist reads the refund rule before sending. | US-1 | Hana asks 73 hours ahead and reads that the full refund ends in 1 hour. |
+| A payment made after the 15 minutes of the payment page makes no request, and the held money is released. | US-1 | Hana pays after 20 minutes, so Taro Bus gets no request and Hana pays nothing. |
 | A request with no answer at the deadline ends, and the held money is released. | US-1 | Taro Bus does not answer, so Hana pays nothing. |
 | The tourist can withdraw free while the request waits. | US-2 | Hana changes her plan before Taro Bus answers. |
 | The vehicle is reserved while the request waits. | US-3 | Ken cannot request the same bus for the same hours. |
@@ -145,9 +146,7 @@ The tourist sends a request, and the provider company decides before any money m
 
 | Question | Who answers | Status |
 | --- | --- | --- |
-| How little time is too little for the provider company to answer before a refund step? | Principal developer | Proposed, not agreed: less than 12 hours. |
 | Can a provider company change its Stripe account while a request waits? | Principal developer | Proposed, not agreed: no. |
-| What happens to a payment made after the 15 minutes of the payment page? | Principal developer | Proposed, not agreed: the money is released, and there is no request. |
 | Do the automatic acts need a travel agency registration? | Lawyer | Open |
 
 ## Related decisions
