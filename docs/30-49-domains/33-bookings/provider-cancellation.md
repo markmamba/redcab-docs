@@ -10,9 +10,11 @@ last_reviewed: 2026-12-25
 
 A provider company cancels a booking it cannot deliver, and the tourist gets all the money back.
 
-**Status: Planned.**
+**Status: Live.**
 
-- Today a provider company can only refund in its Stripe dashboard.
+- The booking page of the provider portal has the action.
+- The team gets no alert yet when a confirmed refund later fails (markmamba/red-cab-api#408).
+- Nobody has tried the action on the Stripe sandbox yet (markmamba/red-cab-api#409).
 
 ## Words used in this doc
 
@@ -26,18 +28,18 @@ A provider company cancels a booking it cannot deliver, and the tourist gets all
 
 ## Problem
 
-A tourist whose tour cannot happen has no sure way to get the money back.
+Before this feature, a tourist whose tour could not happen had no sure way to get the money back.
 
-- The provider company has no button to cancel a booking.
-- No rule says that the provider company must refund.
+- The provider company had no button to cancel a booking.
+- No rule said that the provider company must refund.
 - The goal is that every tour that cannot happen ends with a full refund.
 
 ### Worked example: Hana and a broken bus
 
-1. Hana pays ¥20,000 for a tour with Taro Bus.
-2. The bus breaks on the day before the tour.
-3. Taro Bus has no button to cancel.
-4. Hana waits until somebody refunds her in the Stripe dashboard.
+1. Hana paid ¥20,000 for a tour with Taro Bus.
+2. The bus broke on the day before the tour.
+3. Taro Bus had no button to cancel.
+4. Hana waited until somebody refunded her in the Stripe dashboard.
 
 ## Context
 
