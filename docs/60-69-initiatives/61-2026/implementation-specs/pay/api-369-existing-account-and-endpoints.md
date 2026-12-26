@@ -218,6 +218,8 @@ The adapter reads these events on each endpoint.
 | --- | --- | --- |
 | Connect | `checkout.session.completed` | api-357 |
 | Connect | `checkout.session.expired` | api-357 |
+| Connect | `payment_intent.succeeded` | api-399 |
+| Connect | `payment_intent.canceled` | api-399 |
 | Connect | `account.updated` | api-356 |
 | Connect | `capability.updated` | api-356 |
 | Connect | `refund.created` | api-360 |
