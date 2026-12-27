@@ -1071,6 +1071,18 @@ Stripe tells Red Cab when held money is taken or released, and Red Cab updates t
 | No request is made yet | The payment is released, and the vehicle is free. |
 | A return case is open | The case is closed with no email. |
 
+A late event follows these two rules.
+
+- Money taken before the deadline, but handled after the request expired, goes back.
+  - The tourist was already told that the request ended.
+- A hold cancelled before the deadline, but handled after it, gives an expired request and not a declined one.
+  - The tourist pays nothing in both cases.
+
+Red Cab does not depend on one event.
+
+- A failed event of this kind is run again.
+- A release that finds the money taken returns it, also when no event arrived.
+
 ### Why \{#follow-stripe-dashboard-why\}
 
 - The provider company has the full Stripe dashboard, so it can act there.
