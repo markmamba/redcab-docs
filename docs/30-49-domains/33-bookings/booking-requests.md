@@ -113,6 +113,8 @@ A provider company gets a confirmed booking that it never agreed to.
 | The money is held at the request and taken at the acceptance. | US-1 | ¥20,000 is held on Monday and taken on Tuesday. |
 | A declined, withdrawn or ended request costs the tourist nothing. | US-1, US-2 | Taro Bus declines, and ¥20,000 is released. |
 | Money that the provider company takes in its Stripe dashboard counts as acceptance. | US-3 | Taro Bus takes ¥20,000 there, and Hana gets her booking. |
+| A hold that the provider company cancels in Stripe counts as a decline. | US-3 | Taro Bus cancels the hold there, and Hana reads that it declined. |
+| Money taken before the request exists goes back. | always | Taro Bus takes the money seconds after Hana pays, and Hana gets it back. |
 | If that request is closed or a check fails, Red Cab returns the money. | always | Hana withdrew first, so ¥20,000 goes back. |
 | Red Cab counts no commission for a request that is not accepted. | US-3 | A declined request is not on the monthly bill. |
 | The vehicle of an ended request is free only after Stripe confirms the release. | US-3 | The release fails, so Ken cannot request the bus yet. |
@@ -177,4 +179,5 @@ The tourist sends a request, and the provider company decides before any money m
 - [Payments D1 — The provider company is the seller](../34-payments/payments-decisions.md#provider-is-seller)
 - [Payments D5 — The provider owns the cancellation policy](../34-payments/payments-decisions.md#cancellation-policy-owner)
 - [Payments D24 — Cancel the card hold of a payment with no request](../34-payments/payments-decisions.md#cancel-hold-without-request)
+- [Payments D25 — Follow money that is taken or released in Stripe](../34-payments/payments-decisions.md#follow-stripe-dashboard)
 - [Bookings D1 — A tourist asks to cancel](./bookings-decisions.md#cancellation-request)
