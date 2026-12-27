@@ -1006,13 +1006,21 @@ A held payment that cannot become a booking request has its card hold cancelled,
   - The new kind `over_limit` names the fourth payment.
 - Red Cab reads the payment at Stripe before it acts.
   - A held payment has its hold cancelled.
-  - A payment that was taken since is refunded in full.
+  - A payment that was taken in full since is refunded in full.
+  - A payment that was only partly taken goes to the team.
+- Red Cab tries to cancel a hold until the card hold ends.
+  - A case that is still open then becomes "return failed", and the team checks it.
+- A payment made on time, but processed after its vehicle was freed, also has its hold cancelled.
+  - This differs from [D22](#late-and-double-payment), which does not call such a payment late.
+  - No request can wait without its vehicle.
 - A cancelled hold sends no email "Payment returned", because no money moved.
 - A provider company cannot connect another Stripe account while money waits on the old one.
   - Money waits while a card hold has not ended.
   - Money also waits while a tourist can still pay on the payment page.
+  - Money also waits while a return on that account has not ended.
   - The same account can always connect again.
-  - Another account can connect when Red Cab already lost its access to the old one.
+  - Another account can connect when the company already removed the access of Red Cab.
+  - A rejected Stripe account does not count as removed access.
 - This changes [D20](#return-payment-without-booking) and [D22](#late-and-double-payment) for held money only.
 
 ### Why \{#cancel-hold-without-request-why\}
@@ -1023,6 +1031,8 @@ A held payment that cannot become a booking request has its card hold cancelled,
 
 ### What changes with it \{#cancel-hold-without-request-changes\}
 
+- The tourist does not yet get an email about a payment that made no request.
+  - That email comes before the checkout takes card holds (api#404).
 - The table `payments_return_cases` gets the column `is_card_hold`.
 - One job already retries every open return case, and it retries a failed cancellation too.
 - A cancelled hold makes no `Payments::Refund` row.

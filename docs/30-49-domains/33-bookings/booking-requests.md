@@ -96,7 +96,7 @@ A provider company gets a confirmed booking that it never agreed to.
 | When Stripe refuses access to the account, the provider company is told and the request waits again. | US-3 | Taro Bus reads that it must connect Stripe again. |
 | When only a part of the money is taken, there is no booking and the team decides. | always | Taro Bus takes ¥100 of ¥20,000, and the team checks it. |
 | Money found as taken less than 12 hours before the tour gives no booking, and all of it goes back. | always | The answer of Stripe was lost, and Hana gets ¥20,000 back. |
-| The provider company cannot connect another Stripe account while money is held or a tourist can still pay. | always | Taro Bus has a waiting request, so it cannot change its account. |
+| The provider company cannot connect another Stripe account while money is held, can be paid or is being returned. | always | Taro Bus has a waiting request, so it cannot change its account. |
 | Money that was refunded already gives no booking. | always | Taro Bus refunds it in Stripe, so Hana gets no booking. |
 | An unknown result goes to the team at the start of the tour or at the end of the card hold. | always | Red Cab cannot reach Stripe, so the bus is free and the team checks. |
 | When the money is taken but no booking can be made, all of it goes back. | always | Hana gets ¥20,000 back. |

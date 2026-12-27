@@ -97,6 +97,8 @@ These rules are for a payment that only holds money on the card ([Payments D24](
 | Red Cab cancels the card hold and takes no money. | US-1 | Aiko pays late, and her 12,000 yen is free again. |
 | A cancelled hold sends no email "Payment returned". | US-2 | Aiko gets no email, because she paid nothing. |
 | A payment that was taken before the cancellation is refunded in full. | US-1 | The provider company takes 12,000 yen in Stripe first, and Aiko gets 12,000 yen back. |
+| A payment that was only partly taken goes to the team. | US-3 | The company takes 100 yen of 12,000 yen, and a team admin checks it. |
+| Red Cab tries to cancel a hold until the card hold ends. | US-1 | Stripe does not answer for two days, and Red Cab tries again. |
 
 ### Money
 
