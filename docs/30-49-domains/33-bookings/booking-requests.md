@@ -87,6 +87,16 @@ A provider company gets a confirmed booking that it never agreed to.
 | After a request ends with no booking, the provider company no longer sees addresses, the flight number or notes. | US-3 | Taro Bus declines, and Hana's hotel address is hidden. |
 | Every check of the tour must pass before the money is taken. | always | A pickup place outside the coverage stops the acceptance. |
 | A change of price or listing does not stop the acceptance of a waiting request. | US-1 | Taro Bus raises the price, and Hana still pays ¥20,000. |
+| With no clear answer from Stripe, the request stays in acceptance and the system finishes it. | US-3 | The network fails, so Hana gets the booking some minutes later. |
+| When Stripe refuses and the money is still held, the request waits again. | US-3 | Taro Bus reads the refusal and can try again. |
+| The system never takes the money after the deadline. | always | A request stuck in acceptance ends, and Hana pays nothing. |
+| The system never takes the money for a company that is suspended or has no valid permit. | always | Taro Bus is suspended during an acceptance, so Hana pays nothing. |
+| When Stripe refuses access to the account, the provider company is told and the request waits again. | US-3 | Taro Bus reads that it must connect Stripe again. |
+| When only a part of the money is taken, there is no booking and the team decides. | always | Taro Bus takes ¥100 of ¥20,000, and the team checks it. |
+| Money found as taken less than 12 hours before the tour gives no booking, and all of it goes back. | always | The answer of Stripe was lost, and Hana gets ¥20,000 back. |
+| Money that was refunded already gives no booking. | always | Taro Bus refunds it in Stripe, so Hana gets no booking. |
+| An unknown result goes to the team at the start of the tour or at the end of the card hold. | always | Red Cab cannot reach Stripe, so the bus is free and the team checks. |
+| When the money is taken but no booking can be made, all of it goes back. | always | Hana gets ¥20,000 back. |
 | A company with an expired permit cannot accept. | always | Taro Bus lets its permit expire, so it cannot accept. |
 | A suspension ends the waiting requests of the company at once, and the money is released. | always | The team suspends Taro Bus, and Hana pays nothing. |
 | A provider company gives no reason when it declines. | US-3 | Hana reads that Taro Bus declined. |
@@ -129,6 +139,8 @@ The tourist sends a request, and the provider company decides before any money m
 | The request waits | The deadline, the held amount and a button to withdraw |
 | The provider company accepted | The confirmed booking |
 | The request ended, and Stripe has not confirmed the release | That Red Cab is releasing the money |
+| The system is taking the money, or does not know the result | That Red Cab is checking the payment |
+| Money was taken and there is no booking | That the money is going back, or that Red Cab is checking the payment |
 | The provider company declined or did not answer | That no money was taken, and a button to choose another tour |
 | The tourist withdrew | That no money was taken |
 | Taking the money failed | That there is no booking, and what to do next |
