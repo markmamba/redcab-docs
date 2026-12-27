@@ -88,6 +88,16 @@ A tourist can pay and get no booking, and nobody returns the money.
 | The team list shows every return with its state, also a return after a failed pickup place check. | US-3 | A team admin opens the list and sees Aiko's payment as "Returned". |
 | A return that fails stays on the list as "Return failed". | US-3 | Stripe refuses a return. The row stays, and a team admin sees it. |
 
+### Held money
+
+These rules are for a payment that only holds money on the card ([Payments D24](./payments-decisions.md#cancel-hold-without-request)).
+
+| Rule | Applies to | Example |
+| --- | --- | --- |
+| Red Cab cancels the card hold and takes no money. | US-1 | Aiko pays late, and her 12,000 yen is free again. |
+| A cancelled hold sends no email "Payment returned". | US-2 | Aiko gets no email, because she paid nothing. |
+| A payment that was taken before the cancellation is refunded in full. | US-1 | The provider company takes 12,000 yen in Stripe first, and Aiko gets 12,000 yen back. |
+
 ### Money
 
 - A return is the full amount in whole yen.
@@ -130,7 +140,7 @@ Red Cab sends the return to Stripe, finds unknown payments, and lists each case.
 | Time | When the payment arrived. |
 | Provider company | The company that owns the tour. An unknown checkout session shows no company. The list shows no name and no email of the tourist. |
 | Amount | The payment in yen. |
-| Kind | Late, double, unmatched or check failed. |
+| Kind | Late, double, unmatched, check failed, acceptance failed or over the request limit. |
 | Return state | Returning, Returned, Return failed, Disputed or Needs review. |
 | Reason | Why the return failed or needs a check, in the saved field `failure_reason`. A case with no reason shows a dash. |
 | Stripe | The ids of the payment (`pi_...`), the refund (`re_...`) and the Stripe account (`acct_...`). The refund id shows only when Red Cab saved it. |

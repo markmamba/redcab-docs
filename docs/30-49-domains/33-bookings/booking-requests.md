@@ -82,6 +82,8 @@ A provider company gets a confirmed booking that it never agreed to.
 | The tourist can withdraw free while the request waits. | US-2 | Hana changes her plan before Taro Bus answers. |
 | The vehicle is reserved while the request waits. | US-3 | Ken cannot request the same bus for the same hours. |
 | A tourist has at most 3 waiting requests, and their times do not overlap. | US-3 | Hana cannot hold two buses for one morning. |
+| A payment over that limit makes no request, and the held money is released. | US-3 | Hana pays for a fourth request in a second tab, and pays nothing. |
+| A second payment of one tour choice makes no second request, and its held money is released. | US-1 | Hana pays in two tabs, and Taro Bus gets one request. |
 | An ended request also counts toward the 3 while its money is still held. | US-3 | A release fails, so Hana can send only 2 more requests. |
 | Before acceptance, the provider company sees the addresses and notes, but no name or phone number. | US-3 | Taro Bus reads that Hana needs a child seat. |
 | After a request ends with no booking, the provider company no longer sees addresses, the flight number or notes. | US-3 | Taro Bus declines, and Hana's hotel address is hidden. |
@@ -94,6 +96,7 @@ A provider company gets a confirmed booking that it never agreed to.
 | When Stripe refuses access to the account, the provider company is told and the request waits again. | US-3 | Taro Bus reads that it must connect Stripe again. |
 | When only a part of the money is taken, there is no booking and the team decides. | always | Taro Bus takes ¥100 of ¥20,000, and the team checks it. |
 | Money found as taken less than 12 hours before the tour gives no booking, and all of it goes back. | always | The answer of Stripe was lost, and Hana gets ¥20,000 back. |
+| The provider company cannot connect another Stripe account while money is held or a tourist can still pay. | always | Taro Bus has a waiting request, so it cannot change its account. |
 | Money that was refunded already gives no booking. | always | Taro Bus refunds it in Stripe, so Hana gets no booking. |
 | An unknown result goes to the team at the start of the tour or at the end of the card hold. | always | Red Cab cannot reach Stripe, so the bus is free and the team checks. |
 | When the money is taken but no booking can be made, all of it goes back. | always | Hana gets ¥20,000 back. |
@@ -164,7 +167,6 @@ The tourist sends a request, and the provider company decides before any money m
 
 | Question | Who answers | Status |
 | --- | --- | --- |
-| Can a provider company change its Stripe account while a request waits? | Principal developer | Proposed, not agreed: no. |
 | Do the automatic acts need a travel agency registration? | Lawyer | Open |
 
 ## Related decisions
@@ -174,4 +176,5 @@ The tourist sends a request, and the provider company decides before any money m
 - [Catalog D25 — Cancellation policy](../31-catalog/catalog-decisions.md#cancellation-policy)
 - [Payments D1 — The provider company is the seller](../34-payments/payments-decisions.md#provider-is-seller)
 - [Payments D5 — The provider owns the cancellation policy](../34-payments/payments-decisions.md#cancellation-policy-owner)
+- [Payments D24 — Cancel the card hold of a payment with no request](../34-payments/payments-decisions.md#cancel-hold-without-request)
 - [Bookings D1 — A tourist asks to cancel](./bookings-decisions.md#cancellation-request)

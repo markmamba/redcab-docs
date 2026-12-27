@@ -51,6 +51,8 @@ The principal developer changed D22 on 2026-12-19.
 
 The principal developer approved D23 on 2026-12-25.
 
+The principal developer approved D24 on 2026-12-27.
+
 The change splits the work into three pull requests.
 
 It removes the accept path and adds a proof of a Red Cab payment.
@@ -989,6 +991,50 @@ A provider company that cannot deliver a booking refunds it in full, with one ac
 | --- | --- |
 | Keep only the Stripe dashboard | The provider company gets no clear action, and the tourist gets no reason. |
 | Red Cab refunds when the provider company does not | Red Cab would decide refunds. |
+
+## D24 — Red Cab cancels the card hold of a payment that cannot become a request (2026-12-27) \{#cancel-hold-without-request\}
+
+A held payment that cannot become a booking request has its card hold cancelled, so the tourist pays nothing.
+
+- It covers four kinds of payment.
+  - A late payment.
+  - A second payment of one checkout session.
+  - A payment with no `Payments::Charge`.
+  - A payment of a tourist who is over the limit of open requests.
+- Red Cab saves a return case for each one.
+  - The case remembers that the money was only held.
+  - The new kind `over_limit` names the fourth payment.
+- Red Cab reads the payment at Stripe before it acts.
+  - A held payment has its hold cancelled.
+  - A payment that was taken since is refunded in full.
+- A cancelled hold sends no email "Payment returned", because no money moved.
+- A provider company cannot connect another Stripe account while money waits on the old one.
+  - Money waits while a card hold has not ended.
+  - Money also waits while a tourist can still pay on the payment page.
+  - The same account can always connect again.
+  - Another account can connect when Red Cab already lost its access to the old one.
+- This changes [D20](#return-payment-without-booking) and [D22](#late-and-double-payment) for held money only.
+
+### Why \{#cancel-hold-without-request-why\}
+
+- A refund needs money that was taken, and a held payment has none.
+- Without this rule the money stays held on the card for 7 days or more.
+- Red Cab needs its access to an account to take or cancel the money held there.
+
+### What changes with it \{#cancel-hold-without-request-changes\}
+
+- The table `payments_return_cases` gets the column `is_card_hold`.
+- One job already retries every open return case, and it retries a failed cancellation too.
+- A cancelled hold makes no `Payments::Refund` row.
+- The team list shows the kind `over_limit`.
+
+### Options we did not choose \{#cancel-hold-without-request-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Let the card hold end by itself | The tourist cannot use that money for 7 days or more. |
+| Take the money and refund it | The provider company pays the Stripe fee, and the tourist sees a charge. |
+| Allow the account change and lose the held money | A provider company could not accept the requests that wait. |
 
 ## Open questions \{#open-forks\}
 
