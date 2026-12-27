@@ -82,6 +82,9 @@ A provider company gets a confirmed booking that it never agreed to.
 | The tourist can withdraw free while the request waits. | US-2 | Hana changes her plan before Taro Bus answers. |
 | The vehicle is reserved while the request waits. | US-3 | Ken cannot request the same bus for the same hours. |
 | A tourist has at most 3 waiting requests, and their times do not overlap. | US-3 | Hana cannot hold two buses for one morning. |
+| An ended request also counts toward the 3 while its money is still held. | US-3 | A release fails, so Hana can send only 2 more requests. |
+| Before acceptance, the provider company sees the addresses and notes, but no name or phone number. | US-3 | Taro Bus reads that Hana needs a child seat. |
+| After a request ends with no booking, the provider company no longer sees addresses, the flight number or notes. | US-3 | Taro Bus declines, and Hana's hotel address is hidden. |
 | Every check of the tour must pass before the money is taken. | always | A pickup place outside the coverage stops the acceptance. |
 | A change of price or listing does not stop the acceptance of a waiting request. | US-1 | Taro Bus raises the price, and Hana still pays ¥20,000. |
 | A company with an expired permit cannot accept. | always | Taro Bus lets its permit expire, so it cannot accept. |
@@ -99,6 +102,8 @@ A provider company gets a confirmed booking that it never agreed to.
 | Money that the provider company takes in its Stripe dashboard counts as acceptance. | US-3 | Taro Bus takes ¥20,000 there, and Hana gets her booking. |
 | If that request is closed or a check fails, Red Cab returns the money. | always | Hana withdrew first, so ¥20,000 goes back. |
 | Red Cab counts no commission for a request that is not accepted. | US-3 | A declined request is not on the monthly bill. |
+| The vehicle of an ended request is free only after Stripe confirms the release. | US-3 | The release fails, so Ken cannot request the bus yet. |
+| With no confirmed release at the end of the card hold, the vehicle is free and the team checks the money. | always | Taro Bus disconnects Stripe, and the bus is free after 7 days or more. |
 
 ## Direction
 
@@ -123,6 +128,7 @@ The tourist sends a request, and the provider company decides before any money m
 | --- | --- |
 | The request waits | The deadline, the held amount and a button to withdraw |
 | The provider company accepted | The confirmed booking |
+| The request ended, and Stripe has not confirmed the release | That Red Cab is releasing the money |
 | The provider company declined or did not answer | That no money was taken, and a button to choose another tour |
 | The tourist withdrew | That no money was taken |
 | Taking the money failed | That there is no booking, and what to do next |
