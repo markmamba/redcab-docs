@@ -53,6 +53,8 @@ The principal developer approved D23 on 2026-12-25.
 
 The principal developer approved D24 on 2026-12-27.
 
+The principal developer approved D25 on 2026-12-27.
+
 The change splits the work into three pull requests.
 
 It removes the accept path and adds a proof of a Red Cab payment.
@@ -1045,6 +1047,63 @@ A held payment that cannot become a booking request has its card hold cancelled,
 | Let the card hold end by itself | The tourist cannot use that money for 7 days or more. |
 | Take the money and refund it | The provider company pays the Stripe fee, and the tourist sees a charge. |
 | Allow the account change and lose the held money | A provider company could not accept the requests that wait. |
+
+## D25 — Red Cab follows money that is taken or released in Stripe (2026-12-27) \{#follow-stripe-dashboard\}
+
+Stripe tells Red Cab when held money is taken or released, and Red Cab updates the request.
+
+| State when the money is taken | Result |
+| --- | --- |
+| A request waits, and every check passes | The request is accepted, and a booking is made. |
+| A request waits, but a check fails | The money goes back in full. |
+| A request waits, and the tour starts in less than 12 hours | The money goes back in full. |
+| A request ended | The money goes back in full. |
+| A request is being accepted | The acceptance that runs finishes it. |
+| No request is made yet | The money goes back in full. |
+| A return case waits to cancel the hold, or waits for the team | The money goes back in full. |
+| Only a part of the money is taken | The team decides. |
+
+| State when the hold is cancelled | Result |
+| --- | --- |
+| A request waits | The request is declined, or expired when the hold or the deadline ran out. |
+| A request is being accepted | The acceptance that runs ends it. |
+| A request ended | The release is recorded, and the vehicle is free. |
+| No request is made yet | The payment is released, and the vehicle is free. |
+| A return case is open | The case is closed with no email. |
+
+A late event follows these two rules.
+
+- Money taken before the deadline, but handled after the request expired, goes back.
+  - The tourist was already told that the request ended.
+- A hold cancelled before the deadline, but handled after it, gives an expired request and not a declined one.
+  - The tourist pays nothing in both cases.
+
+Red Cab does not depend on one event.
+
+- A failed event of this kind is run again.
+- A release that finds the money taken returns it, also when no event arrived.
+
+### Why \{#follow-stripe-dashboard-why\}
+
+- The provider company has the full Stripe dashboard, so it can act there.
+- Without this rule, Red Cab shows a waiting request for money that already moved.
+- A company that was not told about a request cannot accept it.
+
+### What changes with it \{#follow-stripe-dashboard-changes\}
+
+- The Stripe webhook for connected accounts must send two more events.
+  - `payment_intent.succeeded`
+  - `payment_intent.canceled`
+- Red Cab also gets these events for its own captures and cancellations, and they change nothing.
+- The account check of these events uses the account that holds the money.
+- This changes [D22](#late-and-double-payment) for held money only.
+
+### Options we did not choose \{#follow-stripe-dashboard-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Refund all money that is taken in the dashboard | The provider company showed that it accepts the request. |
+| Make a booking from money taken before the request exists | The provider company never saw the request. |
 
 ## Open questions \{#open-forks\}
 
