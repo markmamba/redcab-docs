@@ -321,18 +321,27 @@ Red Cab emails both sides when a booking request starts, and when it ends with n
 | Your booking request was declined | Tourist | The provider company declines. |
 | You withdrew your booking request | Tourist | The tourist withdraws. |
 | A tourist withdrew a booking request | Owners and Staff of the provider company | The tourist withdraws. |
-| Your booking request ended | Tourist | The deadline passes, the team suspends the company, or the card hold ends. |
-| A booking request ended | Owners and Staff of the provider company | The same moment as the email above. |
-| We did not make your booking request | Tourist | Red Cab cancels the card hold of a payment with no request. |
+| Your booking request ended | Tourist | The request expires, and its money is released. |
+| Your booking request ended (Red Cab checks the payment) | Tourist | The request ended, and the team checks its money. |
+| A booking request ended | Owners and Staff of the provider company | The request expires. |
+| We did not make your booking request | Tourist | A card hold with no request is cancelled. |
+| We cancelled your second payment | Tourist | The card hold of a second payment is cancelled. |
 
 - An accepted request sends the two emails of a confirmed booking ([D5](#booking-emails)).
 - A decline sends no email to the provider company, because a member of the company made it.
 - The rules of [D5](#booking-emails) about text, contact details, addresses and language also apply.
 - This differs from [D5](#booking-emails) in one point: a Staff member receives the request emails.
-- An email says that no money was taken only when Red Cab found no taken money.
-  - Money that was taken goes back, and the email "Payment returned" tells the tourist.
-- A payment with no request sends its email after Red Cab cancels the card hold.
-  - The email names the reason: a late payment, a second payment or too many waiting requests.
+- An email says that no money was taken only after Stripe confirms the release.
+  - Until then, the tourist gets no email about the end, and a later try sends it.
+  - With no confirmed release at the end of the card hold, the tourist reads that Red Cab checks the payment.
+- A tourist also reads that Red Cab checks the payment in these cases.
+  - Only a part of the money was taken.
+  - Red Cab does not know if the money was taken.
+- When all the money was taken and there is no booking, the email "Payment returned" tells the tourist.
+- The provider company hears about a withdrawn or expired request in every case, because that email says nothing about money.
+- A payment with no request sends its email when its card hold is cancelled, by Red Cab or in Stripe.
+  - The email names the reason: no vehicle could be kept, too many unfinished requests, or a cancelled hold.
+  - A second payment has its own email, which says that the first payment did not change.
   - A payment that fails the proof of a Red Cab payment sends no email.
 
 ### Why \{#booking-request-emails-why\}

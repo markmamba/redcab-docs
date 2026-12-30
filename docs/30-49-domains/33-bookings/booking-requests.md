@@ -106,6 +106,8 @@ A provider company gets a confirmed booking that it never agreed to.
 | All owners and staff members get the email about a new request. | US-4 | The owner and two staff members get it. |
 | All owners and staff members get the email about a withdrawn or ended request. | US-4 | Hana withdraws, and the staff member of Taro Bus reads it. |
 | A payment that makes no request sends the tourist an email with the reason. | US-1 | Hana pays too late and reads that no money was taken. |
+| An email says that no money was taken only after Stripe confirms it. | always | Stripe does not answer, so Hana gets that email later. |
+| A second payment gets an email that says the first payment did not change. | US-1 | Hana pays in two tabs, and her first request still waits. |
 | A provider company cannot answer with another time or price. | always | Taro Bus declines, and Hana sends a new request. |
 
 ### Money
