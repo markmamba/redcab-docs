@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-12-30
+last_reviewed: 2026-12-31
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -25,6 +25,7 @@ last_reviewed: 2026-12-30
 - A payment retry sends the same Stripe parameters, so Stripe returns the first payment page.
 - A payment page ends with its hold, and a late or double payment goes back in full.
 - The team gets an email when a refund of an ended booking fails.
+- An email is sent again only when the mail service did not take it.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -57,6 +58,8 @@ The principal developer approved D24 on 2026-12-27.
 The principal developer approved D25 on 2026-12-27.
 
 The principal developer approved D26 on 2026-12-30.
+
+The principal developer approved D27 on 2026-12-31.
 
 The change splits the work into three pull requests.
 
@@ -1167,6 +1170,48 @@ The email follows these rules.
 - If the system cannot queue the email, it reports the error and does not try again.
 - A failure can be handled while its success is still being saved.
   - That failure finds no refund row, and Red Cab keeps the refund as succeeded.
+
+## D27 — An email is sent again only when the mail service did not take it (2026-12-31) \{#email-retry-rule\}
+
+Red Cab tries an email again only when it is sure that the mail service did not take it.
+
+| What happened | Result |
+| --- | --- |
+| No connection to the mail service | Red Cab tries again. |
+| The mail service refuses for a short time | Red Cab tries again. |
+| The answer of the mail service is lost or too slow | The email is `failed`, and the team gets a report. |
+| The mail service refuses for good, or the email cannot be built | The email is `failed`, and the team gets a report. |
+
+The retries follow these rules.
+
+- A job runs at most 6 times, over about 20 minutes.
+- After the last run, the email is `failed`, and the team gets a report.
+
+This keeps the rule of [D18](#money-emails) that each email is sent at most once.
+
+### Why \{#email-retry-rule-why\}
+
+- One failed send lost the email before this rule.
+- A second copy of an email is worse for trust than a rare lost email.
+- A late email can be wrong, for example with an expired link or a request that ended.
+
+### What changes with it \{#email-retry-rule-changes\}
+
+- The rule covers every email, not only the emails about money.
+- It answers the open retry rule of the authentication email spec.
+
+### Options we did not choose \{#email-retry-rule-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Try again after every error | One accepted email can go out many times. |
+| Try again for more than a day | A late email can be wrong, and the team hears of a fault too late. |
+| A "send before" time for each kind of email | It is more rules to keep, and the short retry covers most cases. |
+
+### Known limits \{#email-retry-rule-limits\}
+
+- A daily send limit of the mail service can end emails as `failed`.
+- A worker that stops during a send can send that email a second time.
 
 ## Open questions \{#open-forks\}
 
