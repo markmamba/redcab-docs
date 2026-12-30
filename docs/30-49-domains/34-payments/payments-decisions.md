@@ -1113,8 +1113,8 @@ Red Cab emails its support address when a failed refund leaves an ended booking 
 
 The system sends the email only when all of these are true.
 
-- A refund of a booking has `payments_refunds.status: "failed"`.
-- The booking has `bookings_orders.status: "cancelled"` or `"refunded"`.
+- A refund of a booking fails.
+- At that time the booking has `bookings_orders.status: "completed"`, `"cancelled"` or `"refunded"`.
 - The other refunds of the charge do not return the full amount.
 
 The email holds these facts.
@@ -1125,6 +1125,14 @@ The email holds these facts.
 | Provider company | The team writes to it. |
 | Failed amount | It is the amount of the one failed refund. |
 | Link | It opens the support page of the booking in the team portal. |
+
+A refund that waited in Stripe and then failed has no `payments_refunds` row.
+
+- It gets the same email, with the amount from the Stripe event.
+
+A success and a failure of one refund can have the same second.
+
+- The failure wins, so the refund counts as failed.
 
 The email follows these rules.
 
@@ -1151,6 +1159,14 @@ The email follows these rules.
 | A case list in the team portal | It is more work, and the number of failed refunds is not known. |
 | An email to the tourist | The team does not yet know how the money goes back. |
 | Alert for every failed refund | A booking that goes on still has its tour. |
+
+### Known limits \{#failed-refund-alert-limits\}
+
+- A part refund can fail while the booking goes on.
+  - No email goes out, also when the tour is completed later.
+- If the system cannot queue the email, it reports the error and does not try again.
+- A failure can be handled while its success is still being saved.
+  - That failure finds no refund row, and Red Cab keeps the refund as succeeded.
 
 ## Open questions \{#open-forks\}
 
