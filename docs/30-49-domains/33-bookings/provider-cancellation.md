@@ -5,7 +5,7 @@ sidebar_position: 7
 description: A provider company cancels a booking it cannot deliver, and the tourist gets all the money back.
 doc_type: feature-design
 context: bookings
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-30
 ---
 
 A provider company cancels a booking it cannot deliver, and the tourist gets all the money back.
@@ -13,7 +13,7 @@ A provider company cancels a booking it cannot deliver, and the tourist gets all
 **Status: Live.**
 
 - The booking page of the provider portal has the action.
-- The team gets no alert yet when a confirmed refund later fails (markmamba/red-cab-api#408).
+- The team gets an email when a confirmed refund later fails ([Payments D26](../34-payments/payments-decisions.md#failed-refund-alert)).
 - Nobody has tried the action on the Stripe sandbox yet (markmamba/red-cab-api#409).
 
 ## Words used in this doc
