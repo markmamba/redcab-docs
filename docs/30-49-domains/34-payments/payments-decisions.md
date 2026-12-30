@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: payments
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-30
 ---
 
 ## TL;DR \{#payments-decisions-tldr\}
@@ -24,6 +24,7 @@ last_reviewed: 2026-12-25
 - Red Cab returns a payment at once when it cannot make a booking from it.
 - A payment retry sends the same Stripe parameters, so Stripe returns the first payment page.
 - A payment page ends with its hold, and a late or double payment goes back in full.
+- The team gets an email when a refund of an ended booking fails.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -54,6 +55,8 @@ The principal developer approved D23 on 2026-12-25.
 The principal developer approved D24 on 2026-12-27.
 
 The principal developer approved D25 on 2026-12-27.
+
+The principal developer approved D26 on 2026-12-30.
 
 The change splits the work into three pull requests.
 
@@ -1103,6 +1106,51 @@ Red Cab does not depend on one event.
 | --- | --- |
 | Refund all money that is taken in the dashboard | The provider company showed that it accepts the request. |
 | Make a booking from money taken before the request exists | The provider company never saw the request. |
+
+## D26 — The team gets an email when a refund of an ended booking fails (2026-12-30) \{#failed-refund-alert\}
+
+Red Cab emails its support address when a failed refund leaves an ended booking without its money back.
+
+The system sends the email only when all of these are true.
+
+- A refund of a booking has `payments_refunds.status: "failed"`.
+- The booking has `bookings_orders.status: "cancelled"` or `"refunded"`.
+- The other refunds of the charge do not return the full amount.
+
+The email holds these facts.
+
+| Fact | Note |
+| --- | --- |
+| Booking number | It names the booking. |
+| Provider company | The team writes to it. |
+| Failed amount | It is the amount of the one failed refund. |
+| Link | It opens the support page of the booking in the team portal. |
+
+The email follows these rules.
+
+- It is in English.
+- It holds no name and no contact of the tourist.
+- One failed refund gives one email.
+- The system sends no email about the failure to the tourist or to the provider company.
+
+### Why \{#failed-refund-alert-why\}
+
+- The booking has ended, so the tourist expects the money back.
+- A failed refund returns no money, and nothing else tells the team.
+- A person must agree with the provider company how the tourist gets the money.
+
+### What changes with it \{#failed-refund-alert-changes\}
+
+- The list of support emails gets one more email, `refund_failed_alert`.
+- The team needs the setting `support_email` in each environment.
+
+### Options we did not choose \{#failed-refund-alert-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| A case list in the team portal | It is more work, and the number of failed refunds is not known. |
+| An email to the tourist | The team does not yet know how the money goes back. |
+| Alert for every failed refund | A booking that goes on still has its tour. |
 
 ## Open questions \{#open-forks\}
 
