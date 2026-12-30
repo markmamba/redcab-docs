@@ -1033,8 +1033,7 @@ A held payment that cannot become a booking request has its card hold cancelled,
 
 ### What changes with it \{#cancel-hold-without-request-changes\}
 
-- The tourist does not yet get an email about a payment that made no request.
-  - That email comes before the checkout takes card holds (api#404).
+- The tourist gets an email about a payment that made no request ([Bookings D8](../33-bookings/bookings-decisions.md#booking-request-emails)).
 - The table `payments_return_cases` gets the column `is_card_hold`.
 - One job already retries every open return case, and it retries a failed cancellation too.
 - A cancelled hold makes no `Payments::Refund` row.
