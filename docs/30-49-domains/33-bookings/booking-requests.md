@@ -104,6 +104,8 @@ A provider company gets a confirmed booking that it never agreed to.
 | A suspension ends the waiting requests of the company at once, and the money is released. | always | The team suspends Taro Bus, and Hana pays nothing. |
 | A provider company gives no reason when it declines. | US-3 | Hana reads that Taro Bus declined. |
 | All owners and staff members get the email about a new request. | US-4 | The owner and two staff members get it. |
+| All owners and staff members get the email about a withdrawn or ended request. | US-4 | Hana withdraws, and the staff member of Taro Bus reads it. |
+| A payment that makes no request sends the tourist an email with the reason. | US-1 | Hana pays too late and reads that no money was taken. |
 | A provider company cannot answer with another time or price. | always | Taro Bus declines, and Hana sends a new request. |
 
 ### Money
@@ -179,5 +181,6 @@ The tourist sends a request, and the provider company decides before any money m
 - [Payments D1 — The provider company is the seller](../34-payments/payments-decisions.md#provider-is-seller)
 - [Payments D5 — The provider owns the cancellation policy](../34-payments/payments-decisions.md#cancellation-policy-owner)
 - [Payments D24 — Cancel the card hold of a payment with no request](../34-payments/payments-decisions.md#cancel-hold-without-request)
+- [Bookings D8 — A booking request has its own emails](./bookings-decisions.md#booking-request-emails)
 - [Payments D25 — Follow money that is taken or released in Stripe](../34-payments/payments-decisions.md#follow-stripe-dashboard)
 - [Bookings D1 — A tourist asks to cancel](./bookings-decisions.md#cancellation-request)

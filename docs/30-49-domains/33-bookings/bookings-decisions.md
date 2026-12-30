@@ -7,7 +7,7 @@ doc_type: domain-decisions
 normative: true
 status: current
 context: bookings
-last_reviewed: 2026-12-25
+last_reviewed: 2026-12-30
 ---
 
 ## TL;DR \{#bookings-decisions-tldr\}
@@ -19,7 +19,8 @@ last_reviewed: 2026-12-25
 - A booking or support email carries no text that a person wrote, and no contact detail of the other party.
 - A full refund of a confirmed booking cancels it and frees the tour time.
 - A booking will exist only after the provider company accepts, and this is not built yet.
-- This domain has only these seven rulings so far, and the rest of the domain is still a draft.
+- A booking request sends its own emails, and Staff receive the ones about waiting work.
+- This domain has only these eight rulings so far, and the rest of the domain is still a draft.
 - Each ruling has one section and one stable link.
 - Open items are only in [Open questions](#open-forks).
 
@@ -36,6 +37,8 @@ The principal developer approved D5 on 2026-12-06.
 The principal developer approved D6 on 2026-12-11.
 
 The principal developer approved D7 on 2026-12-25.
+
+The principal developer approved D8 on 2026-12-30.
 
 Each entry is numbered `D1`, `D2` and so on, and carries the day when it was approved.
 
@@ -306,6 +309,50 @@ A booking exists only after the provider company accepts the request, and the mo
 | Payment confirms the booking at once | The provider company never agrees to the booking. |
 | Take the money at once and refund a decline | The provider company pays the Stripe fee of each decline. |
 | Send a payment link after the acceptance | The tourist may never pay. |
+
+## D8 — A booking request has its own emails (2026-12-30) \{#booking-request-emails\}
+
+Red Cab emails both sides when a booking request starts, and when it ends with no booking.
+
+| Email | Who receives it | When |
+| --- | --- | --- |
+| We received your booking request | Tourist | Red Cab saves the request. |
+| New booking request | Owners and Staff of the provider company | Red Cab saves the request. |
+| Your booking request was declined | Tourist | The provider company declines. |
+| You withdrew your booking request | Tourist | The tourist withdraws. |
+| A tourist withdrew a booking request | Owners and Staff of the provider company | The tourist withdraws. |
+| Your booking request ended | Tourist | The deadline passes, the team suspends the company, or the card hold ends. |
+| A booking request ended | Owners and Staff of the provider company | The same moment as the email above. |
+| We did not make your booking request | Tourist | Red Cab cancels the card hold of a payment with no request. |
+
+- An accepted request sends the two emails of a confirmed booking ([D5](#booking-emails)).
+- A decline sends no email to the provider company, because a member of the company made it.
+- The rules of [D5](#booking-emails) about text, contact details, addresses and language also apply.
+- This differs from [D5](#booking-emails) in one point: a Staff member receives the request emails.
+- An email says that no money was taken only when Red Cab found no taken money.
+  - Money that was taken goes back, and the email "Payment returned" tells the tourist.
+- A payment with no request sends its email after Red Cab cancels the card hold.
+  - The email names the reason: a late payment, a second payment or too many waiting requests.
+  - A payment that fails the proof of a Red Cab payment sends no email.
+
+### Why \{#booking-request-emails-why\}
+
+- Nobody learns about a waiting request without an email, and it ends at its deadline.
+- A Staff member can answer a request ([D7](#provider-accepts)), so a Staff member must hear about it.
+- A tourist with a refused payment otherwise sees only a checkout session that ended.
+
+### What changes with it \{#booking-request-emails-changes\}
+
+- The emails link to `/account/requests/:id` and `/providers/requests/:id`.
+  - The web app does not have these pages yet (web#253 and web#254).
+- The Japanese text is a draft until the principal developer checks it.
+
+### Options we did not choose \{#booking-request-emails-options\}
+
+| Option | Why not chosen |
+| --- | --- |
+| Email only the Owners | A Staff member can answer a request, and the Owner may be away. |
+| Email the provider company about its own decline | The company made the decline and learns nothing new. |
 
 ## Open questions \{#open-forks\}
 
